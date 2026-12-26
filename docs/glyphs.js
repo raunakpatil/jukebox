@@ -11,6 +11,7 @@ const ROOM_WORDS = {
   let_it_happen: ['around', 'loop', 'current', 'drift', 'flow', 'slow', 'low', 'hum', 'again', 'round', 'tide', 'wave'],
   liquid_chrome: ['chrome', 'liquid', 'mirror', 'melt', 'disco', 'light', 'very', 'slow', 'around', 'again', 'loop', 'glow'],
   warehouse: ['bass', 'sub', 'system', 'warehouse', 'strobe', 'smoke', 'red', 'loud', 'floor', 'booth', 'wheel', 'again'],
+  star_panther: ['stars', 'night', 'gold', 'prowl', 'quiet', 'paw', 'moon', 'lake', 'eyes', 'orbit', 'leap', 'dark'],
 };
 const WORD_ROWS = 24;
 const WORD_MAX = 11;

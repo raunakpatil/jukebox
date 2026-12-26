@@ -136,35 +136,51 @@ export function dressDesk(S, boxes) {
   put(new THREE.CylinderGeometry(0.002, 0.012, 0.045, 16).translate(0, -0.2, 0), S.metal({ tint: [2.11, 1.85, 1.72], seed: 153, type: 0 }), pen);
   S.add(boxes([{ size: [0.006, 0.12, 0.006], at: [0.015, 0.11, 0] }]), bright, pen);
 
-  // ---- something for the wall
-  const poster = new THREE.ShaderMaterial({
-    uniforms: { ...S.shared, uSun: S.tone([0.86, 0.2, 0.54], [0.95, 0.55, 0.12], [0.16, 0.7, 0.8]), uSky: S.tone([0.13, 0.07, 0.29], [0.28, 0.1, 0.2], [0.08, 0.13, 0.33]) },
+  // ---- a portrait for the wall
+  const photo = { value: new THREE.Texture() };
+  const hung = { value: 0 }; // it fades in once it has arrived
+  const develop = () => new THREE.TextureLoader().load(new URL('./frame.jpg', import.meta.url).href, (t) => {
+    t.anisotropy = 4;
+    photo.value = t;
+    hung.value = 1;
+  }, undefined, () => console.warn('The portrait did not arrive. The frame stays dark.'));
+  const portrait = new THREE.ShaderMaterial({
+    uniforms: {
+      ...S.shared, uPhoto: photo, uHung: hung,
+      // it has no colours of its own: the warm side of the face takes one from the room, the cool side another
+      uWarm: S.tone([0.90, 0.32, 0.66], [0.98, 0.46, 0.24], [0.54, 0.44, 0.98], [0.98, 0.20, 0.14], [0.66, 0.68, 0.30]),
+      uCool: S.tone([0.42, 0.34, 0.92], [0.56, 0.27, 0.62], [0.20, 0.52, 0.94], [0.60, 0.10, 0.10], [0.15, 0.62, 0.46]),
+    },
     vertexShader: 'varying vec2 q; varying vec3 vW; void main(){ q = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `${TEXT}
-      uniform vec3 uSun, uSky; varying vec2 q; varying vec3 vW;
+      uniform sampler2D uPhoto; uniform float uHung; uniform vec3 uWarm, uCool; varying vec2 q; varying vec3 vW;
       void main() {
-        vec2 c = q * vec2(17., 13.5);
-        vec2 t = text(c + 20., dFdx(c), dFdy(c), 160., .22);
-        vec2 p = (q - vec2(.5, .56)) * vec2(.62, .84);
-        float d = length(p);
-        // a sun going down in slices, over a road that runs to the horizon
-        float slats = p.y > .02 ? 1. : smoothstep(.30, .42, abs(fract(p.y * 26.) - .5) + .5 * (p.y + .2));
-        vec3 col = mix(uSky * (1.1 - .5 * q.y), uSun * (1. + 1.6 * p.y), smoothstep(.215, .205, d) * slats * step(-.155, p.y));
-        float g = q.y < .37 ? 1. : 0., far = max(.37 - q.y, .004);
-        float lines = smoothstep(.93, 1., abs(sin((q.x - .5) / far * 1.25))) + smoothstep(.80, 1., abs(sin(1.1 / far)));
-        col = mix(col, uSky * .5 + uSun * .75 * min(lines, 1.) * smoothstep(0., .3, far), g);
-        col += uSun * .5 * exp(-abs(q.y - .37) * 90.);
-        vec2 e = min(q, 1. - q) * vec2(.62, .84);
-        col = mix(vec3(.62, .58, .74) * (uSun * .3 + .5), col, smoothstep(.018, .021, min(e.x, e.y)));
-        col *= (.52 + .85 * t.x + .3 * t.x * t.y) * (.34 + 1.5 * light(vW, vec3(0., 0., 1.)));
+        vec2 c = q * vec2(44., 35.);
+        vec2 t = text(c + 20., dFdx(c), dFdy(c), 160., .16);
+        vec3 shot = texture2D(uPhoto, q).rgb;
+        float grey = pow(dot(shot, vec3(.40, .46, .14)), 1.35) * 1.30 + .012, warm = smoothstep(-.22, .30, shot.r - shot.b);
+        vec3 col = mix(uCool, uWarm, warm) * grey * uHung;
+        // typed out, like the record sleeves: the picture is only a shadow, until a letter lets it through
+        col *= (.46 + 1.45 * min(1., t.x * 1.9)) * (.62 + 1.35 * light(vW, vec3(0., 0., 1.)));
         gl_FragColor = vec4(col * uDip, 1.);
       }`,
   });
   const frame = new THREE.Group();
   frame.position.set(-1.72, 0.94, -2.235);
   S.scene.add(frame);
-  put(new THREE.PlaneGeometry(0.62, 0.84).translate(0, 0, 0.012), poster, frame);
+  put(new THREE.PlaneGeometry(0.62, 0.84).translate(0, 0, 0.012), portrait, frame);
   put(boxes([{ size: [0.66, 0.02, 0.03], at: [0, 0.43, 0.01] }, { size: [0.66, 0.02, 0.03], at: [0, -0.43, 0.01] }, { size: [0.02, 0.88, 0.03], at: [-0.32, 0, 0.01] }, { size: [0.02, 0.88, 0.03], at: [0.32, 0, 0.01] }]), S.room({ tint: [1.45, 1.25, 1.98], tint2: [2.24, 1.58, 0.79], tint3: [1.19, 1.32, 1.85], seed: 161, tinted: true }), frame);
+  // Not on phones: there is no wall to spare. In a narrow window it shuffles in, just enough to keep its face.
+  const phone = matchMedia('(max-width: 820px), (max-height: 480px)');
+  S.hang = () => {
+    frame.visible = !phone.matches;
+    if (!frame.visible) return;
+    if (!frame.asked) frame.asked = develop();
+    let [x, y] = [-1.72, 0.94];
+    while (y > 0.86 && S.spot(x, y + 0.44, -2.22)[1] < 0.004) y -= 0.01;
+    while (x < -1.40 && S.spot(x - 0.33, y + 0.40, -2.22)[0] < 0.004) x += 0.01;
+    frame.position.set(x, y, -2.235);
+  };
 
   // where things press on the desk: [x, z, half width, half depth]
   return [

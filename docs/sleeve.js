@@ -2,6 +2,8 @@
 const LOOSE = 'abcdefghijkmnopqrstuvwxyz0123456789{}[]()<>?=+*/%$#@&|;:!~^';
 const CELL_W = 5;
 const CELL_H = 8.6;
+// what colour the wall and the shadows are
+const SHADE = { star_panther: ['#0a1f1a', '#081814'] };
 
 const sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, w), height: Math.max(1, h) });
 
@@ -78,12 +80,13 @@ export class Sleeve {
     const y = Math.round((H - side) / 2);
     this.picture = sheet(W, H);
     const p = this.picture.getContext('2d');
-    p.fillStyle = '#1b1138';
+    const [wall, dark] = SHADE[this.song.scene] ?? ['#1b1138', '#160e30'];
+    p.fillStyle = wall;
     p.fillRect(0, 0, W, H);
     p.drawImage(this.art, x, y, side, side);
-    // the room's purple gets into the shadows
+    // the room gets into the shadows
     p.globalCompositeOperation = 'lighten';
-    p.fillStyle = '#160e30';
+    p.fillStyle = dark;
     p.fillRect(0, 0, W, H);
 
     // how bright each letter should be
@@ -96,7 +99,7 @@ export class Sleeve {
 
     // the letters: mostly noise, with the song's own words in it
     const words = `${this.song.title} ${this.song.artist ?? ''}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
-    words.push(...({ let_it_happen: ['around', 'loop', 'current', 'drift', 'flow'], liquid_chrome: ['chrome', 'liquid', 'mirror', 'melt', 'disco'], warehouse: ['bass', 'sub', 'system', 'loud', 'strobe'] }[this.song.scene] ?? ['night', 'drive', 'neon', 'signal', 'home']));
+    words.push(...({ let_it_happen: ['around', 'loop', 'current', 'drift', 'flow'], liquid_chrome: ['chrome', 'liquid', 'mirror', 'melt', 'disco'], warehouse: ['bass', 'sub', 'system', 'loud', 'strobe'], star_panther: ['stars', 'night', 'gold', 'prowl', 'orbit'] }[this.song.scene] ?? ['night', 'drive', 'neon', 'signal', 'home']));
     this.chars = Array.from({ length: cols * rows }, () => LOOSE[(Math.random() * LOOSE.length) | 0]);
     this.word = new Uint8Array(cols * rows);
     for (let r = 0; r < rows; r++) {

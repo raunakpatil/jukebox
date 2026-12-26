@@ -46,5 +46,19 @@
     "drops": [[20.606, 34.32], [48.035, 61.749], [75.463, 89.178], [109.749, 114.892], [116.606, 130.32]],
     "uploader": "Skrillex",
     "cover": "https://i1.sndcdn.com/artworks-q0XxLlBsCYjl1zkD-Xx96IA-t500x500.jpg"
+  },
+  {
+    "title": "All The Stars",
+    "artist": "Kendrick Lamar & SZA",
+    "scene": "star_panther",
+    "soundcloud": "https://soundcloud.com/braxton-page-483864915/all-the-stars-slowed-tiktok",
+    "bpm": 80.815,
+    "kick": 0.19,
+    "drums": 0.19,
+    "choruses": [[47.706, 71.464], [142.738, 166.496], [237.77, 261.528]],
+    "hush": [[181.344, 214.012]],
+    "uploader": "Astrx1x",
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/4d/16/55/4d165549-3d11-86dc-fcbf-be7fe0bcadfb/18UMGIM00002.rgb.jpg/600x600bb.jpg",
+    "credit": { "text": "Panther model: kenchoo, NMC BC (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/black-panther-7fca11c89cca4362a525c891a8345112" }
   }
 ]

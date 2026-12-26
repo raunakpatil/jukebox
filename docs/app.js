@@ -1,10 +1,12 @@
 // The jukebox itself: picks a record, moves the arm, keeps the picture in time with the song.
 import { Sound, source, warmUp } from './sound.js';
 import { Sleeve } from './sleeve.js';
+import { Crackle } from './crackle.js';
 import * as night from './night_drive.js';
 import * as tide from './let_it_happen.js';
 import * as chrome from './liquid_chrome.js';
 import * as house from './warehouse.js';
+import * as cat from './star_panther.js';
 
 const $ = (s) => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -15,11 +17,11 @@ const { clamp, ease, LAND } = night;
 const el = {
   note: $('#note'), tip: $('#tip'), songs: $('#songs'), code: $('#code'), lines: $('#lines'),
   status: $('#status'), fps: $('#fps'), toggle: $('#toggle'), prev: $('#prev'), next: $('#next'), file: $('.file'),
-  seek: $('#seek'), now: $('#now'), total: $('#total'), volume: $('#volume'), from: $('#from'),
+  seek: $('#seek'), now: $('#now'), total: $('#total'), volume: $('#volume'), from: $('#from'), credit: $('#credit'),
 };
 
 // Which visuals go with which record.
-const acts = { night_drive: night, let_it_happen: tide, liquid_chrome: chrome, warehouse: house };
+const acts = { night_drive: night, let_it_happen: tide, liquid_chrome: chrome, warehouse: house, star_panther: cat };
 const act = () => acts[songs[current]?.scene] ?? night;
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -38,6 +40,7 @@ let hover = -1;
 const show = { phase: 'parked', cue: 0, away: 0, upNext: null, want: false, s: 0, bye: 0, time: 0, arm: 0, lift: 1, dip: 1, side: 0, from: 0, resumed: null, waitToPlay: false, heard: false, slip: 0, vinyl: 0, coast: 0, dragging: false, hold: null };
 
 const sleeve = new Sleeve($('#cover'), { calm });
+const crackle = new Crackle();
 const sound = new Sound({ cloud: $('#cloud'), tube: $('#tube') }, {
   state(s) {
     if (s === 'playing') {
@@ -66,6 +69,7 @@ const sound = new Sound({ cloud: $('#cloud'), tube: $('#tube') }, {
       if (show.phase === 'on') show.phase = 'goodnight';
       else if (show.phase !== 'parked') leave(null);
     }
+    if (document.hidden) crackle.needle(s === 'playing'); // nobody is drawing the arm, so ask the music
     refresh();
   },
   credit(link, uploader) {
@@ -150,6 +154,7 @@ function put(song, play) {
 function change(index, play) {
   if (!songs[index]) return;
   say('');
+  if (play) crackle.wake();
   // Ask for the sound straight away, while the browser still counts this as your click.
   show.heard = false;
   put(songs[index], play);
@@ -164,6 +169,7 @@ function toggle() {
   if (!songs.length) return;
   if (show.phase === 'parked' || show.phase === 'goodnight') return change(current, true);
   show.want = !show.want;
+  if (show.want) crackle.wake();
   if (!show.want) {
     lift();
     sound.pause();
@@ -199,6 +205,9 @@ function refresh() {
 }
 
 function markCurrent(index) {
+  const { credit } = songs[index];
+  el.credit.hidden = !credit;
+  if (credit) [el.credit.textContent, el.credit.href] = [credit.text, credit.link];
   $('#panel').classList.toggle('video', Boolean(songs[index].video)); // room for YouTube's player
   document.body.dataset.scene = songs[index].scene;
   el.songs.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-current', i === index));
@@ -239,6 +248,7 @@ el.prev.addEventListener('click', previous);
 el.next.addEventListener('click', () => step(1));
 el.volume.addEventListener('input', () => {
   sound.setVolume(Number(el.volume.value));
+  crackle.setVolume(Number(el.volume.value));
   fill(el.volume);
 });
 el.seek.addEventListener('input', () => {
@@ -447,6 +457,7 @@ function frame(stamp) {
   const over = ease(0, 1, show.arm);
   const wantLift = down && over > 0.985 ? 0 : 1;
   show.lift += clamp(wantLift - show.lift, -dt * 5, dt * 5);
+  crackle.needle(over > 0.9 && show.lift < 0.25 && show.hold === null);
 
   const hit = playing && show.phase === 'on' ? act().kick(song, show.time) : 0;
   const kick = calm ? 0.25 * (hit > 0) : hit;
@@ -522,7 +533,7 @@ async function begin() {
   fill(el.seek);
   try {
     const list = await (await fetch('songs.json', { cache: 'no-cache' })).json();
-    songs = list.map((s) => ({ bpm: 100, kick: 0, drums: 0, rests: [], drops: [], shift: 0, scene: 'night_drive', ...s, ...source(s), cover: s.cover && new URL(s.cover, document.baseURI).href })).filter((s) => {
+    songs = list.map((s) => ({ bpm: 100, kick: 0, drums: 0, rests: [], drops: [], choruses: [], hush: [], shift: 0, scene: 'night_drive', ...s, ...source(s), cover: s.cover && new URL(s.cover, document.baseURI).href })).filter((s) => {
       if (!s.link) console.warn(`songs.json: "${s.title}" has no SoundCloud or YouTube link the jukebox can read.`);
       return s.link && s.title;
     });
@@ -552,6 +563,7 @@ async function begin() {
     markCurrent(current);
     put(songs[current], false);
     warmUp(songs);
+    setTimeout(() => crackle.ready(), 1500);
   }
   document.body.classList.add('lit');
   requestAnimationFrame(frame);
@@ -560,5 +572,5 @@ async function begin() {
 begin();
 
 // for poking at it from the console
-export { show, sound, sleeve, fit };
+export { show, sound, crackle, sleeve, fit };
 export const getScene = () => scene;
