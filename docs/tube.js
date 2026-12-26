@@ -54,7 +54,8 @@ export class Tube {
       host: 'https://www.youtube-nocookie.com',
       width: '200',
       height: '200',
-      playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+      // just the picture: the jukebox has its own play, seek and volume
+      playerVars: { controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, cc_load_policy: 0, playsinline: 1, rel: 0, origin: location.origin },
       events: {
         onReady: () => {
           this.ready = true;
