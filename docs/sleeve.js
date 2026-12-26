@@ -19,18 +19,32 @@ export class Sleeve {
   async show(song) {
     this.song = song;
     this.canvas.setAttribute('aria-label', `Cover art for ${song.title}`);
-    this.art = null;
+    // fade the old one out before the new one goes in
+    this.canvas.classList.add('turning');
+    const turned = this.art && new Promise((done) => setTimeout(done, 420));
+    let art;
     try {
       if (!song.cover) throw new Error('no cover given');
       const img = new Image();
       img.crossOrigin = 'anonymous'; // the letters are chosen by reading the picture
       img.src = song.cover;
       await img.decode();
-      if (this.song === song) this.art = img;
+      art = img;
     } catch {
-      if (this.song === song) this.art = this.blankSleeve(song);
+      art = this.blankSleeve(song);
     }
-    if (this.song === song) this.typeset();
+    await turned;
+    if (this.song !== song) return; // somebody changed their mind
+    this.art = art;
+    this.typeset();
+    this.canvas.classList.remove('turning');
+  }
+
+  // Nothing is playing, so there is nothing to show.
+  putAway() {
+    this.song = this.art = null;
+    this.ready = false;
+    this.canvas.classList.add('turning');
   }
 
   // No cover? Print a plain one: the pinwheel, and the name.

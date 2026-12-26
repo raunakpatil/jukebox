@@ -87,7 +87,7 @@ svg { display: block; fill: currentColor; }
 .pick { flex: none; height: var(--list); overflow-y: auto; padding: 12px 0 8px; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
 .pick h2 { padding: 0 16px 4px 16px; font: inherit; color: var(--dim); }
 #songs { list-style: none; padding: 0; }
-#songs li { display: flex; align-items: center; border-left: 3px solid transparent; }
+#songs li { display: flex; align-items: center; border-left: 3px solid transparent; transition: background 0.6s, border-color 0.6s; }
 #songs li:hover { background: #12152280; }
 #songs li:has([aria-current='true']) { background: var(--at); border-left-color: var(--edge); }
 #songs a { flex: 0 99999 auto; min-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 16px 6px 8px; font-size: 11px; color: var(--dim); text-decoration-color: var(--faint); text-underline-offset: 3px; }
@@ -117,6 +117,8 @@ svg { display: block; fill: currentColor; }
 .video #desk { flex: 1 0 200px; }
 #code { flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; mask-image: linear-gradient(#000 45%, transparent 96%); font-size: 12px; }
 #lines { padding-top: 6px; will-change: transform; }
+#lines { transition: opacity 0.32s; }
+.turning #lines { opacity: 0; }
 #lines div { height: 21px; padding-left: 5px; border-left: 3px solid transparent; white-space: pre; overflow: hidden; }
 #lines .at { background: var(--at); border-left-color: var(--edge); }
 #lines i { display: inline-block; width: 4ch; margin-right: 1.6ch; text-align: right; font-style: normal; color: var(--faint); }
@@ -127,11 +129,13 @@ svg { display: block; fill: currentColor; }
 #lines .num { color: var(--num); }
 #lines .o { color: #8fc7d6; }
 
-/* the sleeve, typed */
-#cover { flex: none; display: block; width: 100%; height: auto; aspect-ratio: 1; max-height: calc(100dvh - 42px - var(--list) - 100px - 62px); border-top: 1px solid var(--line); background: #0b0718; }
-
-/* a shorter sleeve while YouTube's player is out */
-.video #cover { max-height: calc(100dvh - 42px - var(--list) - 204px - 62px); }
+/* the sleeve, typed. It slides open when a song goes on; until then the code has the room to itself */
+#panel { --cover: min(clamp(420px, 31vw, 500px), calc(100dvh - 42px - var(--list) - 100px - 62px)); }
+#panel.video { --cover: min(clamp(420px, 31vw, 500px), calc(100dvh - 42px - var(--list) - 204px - 62px)); } /* shorter while YouTube's player is out */
+#sleeve { flex: none; height: max(0px, var(--cover)); overflow: hidden; transition: height 1.1s cubic-bezier(0.6, 0, 0.2, 1), visibility 0s; }
+[data-scene='home'] #sleeve { height: 0; visibility: hidden; transition-delay: 0.3s, 1.4s; }
+#cover { display: block; width: 100%; height: max(0px, var(--cover)); border-top: 1px solid var(--line); background: #0b0a10; transition: opacity 0.42s; }
+#cover.turning { opacity: 0; }
 
 /* SoundCloud does the streaming from in here. It only steps forward if a browser demands a tap on it. */
 #cloud { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0.01; pointer-events: none; }
@@ -139,9 +143,9 @@ svg { display: block; fill: currentColor; }
 #cloud.needed { position: static; flex: none; width: 100%; height: 120px; opacity: 1; pointer-events: auto; border-top: 1px solid var(--line); }
 #cloud.needed iframe { width: 100%; }
 
-#panel > footer { flex: none; padding: 10px 14px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bar); }
+#panel > footer { flex: none; padding: 10px 14px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bar); transition: padding 0.9s cubic-bezier(0.6, 0, 0.2, 1), border-color 0.6s; }
 #note { padding: 0 2px 8px; color: #ffc2a1; line-height: 19px; }
-.keys { display: flex; align-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--dim); }
+.keys { height: 40px; transition: height 0.9s cubic-bezier(0.6, 0, 0.2, 1), opacity 0.6s, visibility 0s; display: flex; align-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--dim); }
 .keys button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 6px; color: var(--text); flex: none; }
 .keys button svg { width: 20px; }
 .keys button:hover { background: #ffffff12; }
@@ -150,6 +154,10 @@ svg { display: block; fill: currentColor; }
 #toggle:hover { background: #ff5cb1; }
 #toggle .pause, #toggle[data-playing='true'] .play { display: none; }
 #toggle[data-playing='true'] .pause { display: block; }
+/* nothing is playing, so there is nothing to press (unless the shelf could not be drawn: then this is the way in) */
+[data-scene='home']:not(:has(.flat)) .keys { height: 0; opacity: 0; overflow: hidden; visibility: hidden; transition-delay: 0s, 0s, 0.9s; }
+[data-scene='home']:not(:has(.flat)) #panel > footer:has(#note[hidden]) { padding-top: 0; padding-bottom: 0; border-color: transparent; }
+[data-scene='home'] #from { visibility: hidden; }
 #now, #total { white-space: nowrap; }
 #now { margin-left: 8px; }
 .vol { display: flex; align-items: center; gap: 6px; margin-left: 8px; }
@@ -169,14 +177,16 @@ input[type='range']:disabled { cursor: default; opacity: 0.5; }
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   #panel { border-left: 0; border-top: 1px solid var(--line); }
   #panel > header { height: 34px; padding: 0 12px; }
-  #cover, .vol { display: none; }
+  #sleeve, .vol { display: none; }
   .keys button:disabled { display: none; } /* one record: nothing to skip to */
   #panel > header { gap: 11px; }
   .state { font-size: 11px; }
   #status { display: none; } /* the dot says it */
   #fps { min-width: 0; }
   #from { display: block; }
-  #desk, .video #desk { order: 1; flex: none; position: relative; height: clamp(108px, 19dvh, 190px); border-top: 0; }
+  /* always the same height, so the turntable never has to change size: when the buttons go, the code takes their place */
+  #panel { height: calc(34px + clamp(108px, 19dvh, 190px) + 48px + max(6px, env(safe-area-inset-bottom))); }
+  #desk, .video #desk { order: 1; flex: 1 1 0; position: relative; border-top: 0; }
   /* YouTube's picture is a slim black TV standing on the amp. 200 by 200 is the least YouTube allows. */
   #tube {
     position: fixed;
@@ -208,8 +218,6 @@ input[type='range']:disabled { cursor: default; opacity: 0.5; }
 /* phones on their side: same thing, side by side */
 @media (max-height: 480px) and (min-aspect-ratio: 1 / 1) {
   body { grid-template-columns: minmax(0, 1fr) minmax(280px, 38vw); grid-template-rows: none; }
-  #panel { border-top: 0; border-left: 1px solid var(--line); }
-  #desk { flex: 1 1 0; height: auto; }
-  .video #desk { flex: 1 1 0; height: auto; }
+  #panel { height: auto; border-top: 0; border-left: 1px solid var(--line); }
 }
-@media (prefers-reduced-motion: reduce) { #scene { transition: none; } #tube { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #scene, #lines, #sleeve, #cover, #songs li, .keys, #panel > footer { transition: none; } #tube { animation: none; } }

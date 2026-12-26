@@ -22,7 +22,7 @@
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 <script type="module" src="app.js"></script>
 </head>
-<body>
+<body data-scene="home">
 <main id="stage">
   <h1 class="unseen">Night Drive Jukebox</h1>
   <canvas id="scene" aria-label="A turntable at night. While a song plays, the record turns into a small city and a car drives home through it."></canvas>
@@ -33,7 +33,7 @@
 <aside id="panel" aria-label="Jukebox">
   <header>
     <div class="lights" aria-hidden="true"><b></b><b></b><b></b></div>
-    <span class="file">night_drive.js</span>
+    <span class="file">home.js</span>
     <span class="state"><i aria-hidden="true"></i><span id="status" role="status">ready</span> <span id="fps">0.0 fps</span></span>
     <a id="from" href="https://soundcloud.com" target="_blank" rel="noopener">SoundCloud</a>
   </header>
@@ -48,7 +48,7 @@
     <div id="code" aria-hidden="true"><div id="lines"></div></div>
   </div>
 
-  <canvas id="cover" role="img" aria-label="Cover art"></canvas>
+  <div id="sleeve"><canvas id="cover" role="img" aria-label="Cover art"></canvas></div>
 
   <div id="cloud"></div>
 

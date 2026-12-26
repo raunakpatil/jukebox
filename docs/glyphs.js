@@ -12,8 +12,9 @@ const ROOM_WORDS = {
   liquid_chrome: ['chrome', 'liquid', 'mirror', 'melt', 'disco', 'light', 'very', 'slow', 'around', 'again', 'loop', 'glow'],
   warehouse: ['bass', 'sub', 'system', 'warehouse', 'strobe', 'smoke', 'red', 'loud', 'floor', 'booth', 'wheel', 'again'],
   star_panther: ['stars', 'night', 'gold', 'prowl', 'quiet', 'paw', 'moon', 'lake', 'eyes', 'orbit', 'leap', 'dark'],
+  home: ['home', 'listen', 'vinyl', 'needle', 'groove', 'coffee', 'plant', 'wood', 'sunday', 'warm', 'quiet', 'record'],
 };
-const WORD_ROWS = 24;
+export const WORD_ROWS = 24;
 const WORD_MAX = 11;
 
 export function makeAtlas(anisotropy) {
@@ -51,12 +52,13 @@ export function makeWords() {
   for (let i = 0; i < 64; i++) data[31 * 64 + i] = CHARS.charCodeAt(i % CHARS.length);
   const t = new THREE.DataTexture(data, 64, 32, THREE.RedFormat, THREE.UnsignedByteType);
   t.unpackAlignment = 1;
-  setWords(t, [], 'night_drive');
+  setWords(t, [], 'home');
   return t;
 }
 
 // The playing song's title and artist join the words on the walls.
-export function setWords(texture, extra, room) {
+// from, to: which rows to change now. Do a few at a time, and nobody sees it happen.
+export function setWords(texture, extra, room, from = 0, to = WORD_ROWS) {
   const own = extra
     .join(' ')
     .toLowerCase()
@@ -66,7 +68,8 @@ export function setWords(texture, extra, room) {
     .filter((w) => w.length > 2 && w.length <= WORD_MAX && w !== 'the' && w !== 'and');
   const words = [...own, ...ROOM_WORDS[room]].slice(0, WORD_ROWS);
   const data = texture.image.data;
-  for (let r = 0; r < WORD_ROWS; r++) {
+  for (let n = from; n < to; n++) {
+    const r = (n * 7) % WORD_ROWS;
     const w = words[r % words.length];
     for (let i = 0; i < 15; i++) data[r * 64 + i] = i < w.length ? w.charCodeAt(i) : 0;
     data[r * 64 + 15] = w.length;
@@ -77,7 +80,7 @@ export function setWords(texture, extra, room) {
 export const TEXT = /* glsl */ `
 precision highp float;
 uniform sampler2D uAtlas, uWords;
-uniform float uTime, uRoom, uBeat, uKick, uDip, uFidget;
+uniform float uTime, uRoom, uBeat, uKick, uDip, uFidget, uHome;
 uniform vec3 uMoon, uDim, uDay, uDay2, uLampLight, uAmpLight, uNeon, uKey;
 uniform float uLampReach, uFlash;
 uniform vec3 uWash, uWash2;
@@ -212,6 +215,9 @@ void main() {
   float ink = uBase + (1.5 + .75 * t.y) * t.x;
   float pickOne = fract(vTint * 37.7);
   vec3 hue = pickOne < .24 ? vec3(1.9, .62, 1.05) : pickOne < .44 ? vec3(1.05, .72, 1.75) : pickOne < .60 ? vec3(2.25, 1.05, .42) : pickOne < .74 ? vec3(2.1, .55, .55) : pickOne < .87 ? vec3(.62, .78, 1.45) : vec3(1.7, 1.55, 1.25);
+  // and in real cardboard: brick, navy, mustard, cream, bottle green, black, tan
+  vec3 card = pickOne < .16 ? vec3(1.65, .56, .42) : pickOne < .31 ? vec3(.44, .62, 1.0) : pickOne < .44 ? vec3(1.70, 1.14, .40) : pickOne < .60 ? vec3(1.75, 1.60, 1.32) : pickOne < .73 ? vec3(.46, .86, .54) : pickOne < .88 ? vec3(.50, .49, .48) : vec3(1.30, .88, .56);
+  hue = mix(hue, card, uHome);
   vec3 col = light(vW, normalize(vWN)) * uTint * mix(vec3(1.), hue, uRainbow) * (.35 + .65 * vTint) * ink;
   #ifdef EQ
   if (uEq > .01 && vWN.z > .5) {
@@ -312,14 +318,16 @@ void main() {
   float around = atan(w.y, w.x);
   float sheen = pow(abs(cos(around + .72)), 10.) + .45 * pow(abs(cos(around - 1.12)), 16.);
   float groove = 1. - .75 * smoothstep(.72, 1., abs(fract(r / .0435) - .5) * 2.);
-  vinyl = vec3(.052, .062, .118) * groove * (1. + 1.7 * sheen);
-  vinyl += t.x * vec3(.30, .34, .50) * (.36 + 1.05 * sheen + .55 * t.y) * mix(1., .85, uRoom);
+  vinyl = mix(vec3(.052, .062, .118), vec3(.046, .045, .045), uHome) * groove * (1. + 1.7 * sheen);
+  vinyl += t.x * mix(vec3(.30, .34, .50), vec3(.33, .32, .305), uHome) * (.36 + 1.05 * sheen + .55 * t.y) * mix(1., .85, uRoom);
   vinyl += light(vW, vec3(0., 1., 0.)) * .10;
   float label = smoothstep(.232, .226, r);
   float blade = sin(3. * atan(v.y, v.x) + 4.6 * smoothstep(0., .23, r) + .4);
   float bw = .02 + 3. * length(wx) / max(r, .01);
   vec3 paper = mix(vec3(.105, .050, .200), vec3(.88, .20, .56), smoothstep(-bw, bw, blade - .05 + .3 * smoothstep(.10, .0, r)));
   vec2 lt = ringText(v, vx, vy, .038, .024, 4., .45);
+  // an ordinary label: red, with a cream ring
+  paper = mix(paper, mix(vec3(.60, .125, .070), vec3(.84, .75, .58), smoothstep(.146, .150, r) * smoothstep(.176, .172, r)), uHome);
   paper *= .62 + .95 * lt.x;
   vinyl = mix(vinyl, paper, label);
   vinyl = mix(vinyl, vec3(.80, .80, .84), smoothstep(.022, .017, r));

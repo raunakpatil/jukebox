@@ -1,18 +1,19 @@
 // The room, the turntable, and the city in the groove.
 import * as THREE from 'three';
 import { Darkroom } from './develop.js';
-import { makeAtlas, makeWords, setWords, ROOM_VERT, ROOM_FRAG, FLOOR_VERT, FLOOR_FRAG, CITY_VERT, CITY_FRAG, TEXT, SKIN } from './glyphs.js';
+import { makeAtlas, makeWords, setWords, WORD_ROWS, ROOM_VERT, ROOM_FRAG, FLOOR_VERT, FLOOR_FRAG, CITY_VERT, CITY_FRAG, TEXT, SKIN } from './glyphs.js';
 import * as night from './night_drive.js';
 import { Currents } from './currents.js';
 import { Mercury } from './mercury.js';
 import { Rave } from './rave.js';
 import { Constellation } from './constellation.js';
 import { Shade, KEY } from './shade.js';
+import { LIGHT, REAL, LAMP, SPINE, SLOWLY, natural } from './home.js';
 import { dressDesk, breathe } from './desk.js';
 
 THREE.ColorManagement.enabled = false;
 const { clamp, ease } = night;
-const PALETTES = ['night_drive', 'let_it_happen', 'liquid_chrome', 'warehouse', 'star_panther']; // the order colours are listed in below
+const PALETTES = ['night_drive', 'let_it_happen', 'liquid_chrome', 'warehouse', 'star_panther', 'home']; // the order colours are listed in below
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // The shot. Measured off a 1080-wide frame: FOCAL is pixels per unit of tangent, (540, 715) the optical centre.
@@ -44,12 +45,16 @@ function moonlit([r, g, b]) {
   const k = clamp((vivid - 0.5) / 0.3);
   return [0.62 * l + (0.98 * m - 0.62 * l) * k, 1.06 * l + (0.7 * m - 1.06 * l) * k, 0.9 * l + (0.2 * m - 0.9 * l) * k];
 }
-const GRADE = { warehouse: infrared, star_panther: moonlit };
+const GRADE = { warehouse: infrared, star_panther: moonlit, home: natural };
+const HOME = PALETTES.indexOf('home');
 const SPINES = {
-  warehouse: { back: '#4a120c', small: 'rgba(255,190,160,.8)', edge: 0x240805 },
-  star_panther: { back: '#0c3226', small: 'rgba(255,226,160,.8)', edge: 0x05160f },
-  usual: { back: '#2a1a55', small: 'rgba(214,196,255,.75)', edge: 0x140b2b },
+  warehouse: { back: ['#4a120c'], small: '#ffbea0', edge: '#240805' },
+  star_panther: { back: ['#0c3226'], small: '#ffe2a0', edge: '#05160f' },
+  home: { back: SPINE, small: '#fff0d8', edge: '#2a1c12' },
+  usual: { back: ['#2a1a55'], small: '#d6c4ff', edge: '#140b2b' },
 };
+// the same colour under every record, and its real one at home
+const same = (c, real = natural(c)) => [c, c, c, c, c, real];
 
 // A small repeatable dice.
 function dice(seed) {
@@ -116,20 +121,26 @@ export class Scene {
     this.heat = 0;
     this.hall = 0;
     this.wild = 0;
-    this.palette = 0; // whose colours are up
+    this.palette = HOME; // whose colours are up
     this.fade = 1;
+    this.pace = 0.9; // how fast they change
+    this.rest = 1; // 1 is nobody has picked anything
+    this.shelves = [SPINES.home, SPINES.home];
+    this.painted = 1;
+    this.current = -1;
     this.bars = { value: new Float32Array(48).fill(1) };
     this.shade = new Shade(gl, Math.min(screen.width, screen.height) < 700 ? 1024 : 2048);
     this.feet = Array.from({ length: 10 }, () => new THREE.Vector4(99, 99, 0, 0));
     this.shared = {
-      uDim: this.tone([0.112, 0.092, 0.186], [0.29, 0.165, 0.36], [0.13, 0.33, 0.57], [0.125, 0.062, 0.06], [0.05, 0.098, 0.088]),
-      uDay: this.tone([0.225, 0.14, 0.355], [0.29, 0.165, 0.36], [0.13, 0.33, 0.57], [0.33, 0.085, 0.07], [0.075, 0.2, 0.165]),
-      uLampLight: this.tone([0.5, 0.5, 0.74], [0.6, 0.31, 0.14], [0.46, 0.28, 0.48], [0.6, 0.5, 0.46], [0.6, 0.54, 0.4]),
-      uAmpLight: this.tone([0.62, 0.05, 0.34], [0.5, 0.27, 0.07], [0.05, 0.4, 0.48], [0.68, 0.07, 0.035], [0.58, 0.38, 0.09]),
-      uSlim: this.slide(0, 1, 0.6, 0.35, 0.6),
-      uNeon: this.tone([0.88, 0.2, 0.56], [0.86, 0.73, 0.17], [0.16, 0.74, 0.8], [0.95, 0.15, 0.08], [0.95, 0.7, 0.22]),
-      uLampReach: this.slide(9, 4.5, 7, 9, 8),
-      uDay2: this.tone([0.225, 0.14, 0.355], [0.29, 0.165, 0.36], [0.5, 0.17, 0.54], [0.22, 0.1, 0.095], [0.085, 0.165, 0.12]),
+      uDim: this.tone([0.112, 0.092, 0.186], [0.29, 0.165, 0.36], [0.13, 0.33, 0.57], [0.125, 0.062, 0.06], [0.05, 0.098, 0.088], LIGHT.left),
+      uDay: this.tone([0.225, 0.14, 0.355], [0.29, 0.165, 0.36], [0.13, 0.33, 0.57], [0.33, 0.085, 0.07], [0.075, 0.2, 0.165], LIGHT.left),
+      uLampLight: this.tone([0.5, 0.5, 0.74], [0.6, 0.31, 0.14], [0.46, 0.28, 0.48], [0.6, 0.5, 0.46], [0.6, 0.54, 0.4], LIGHT.bulb),
+      uAmpLight: this.tone([0.62, 0.05, 0.34], [0.5, 0.27, 0.07], [0.05, 0.4, 0.48], [0.68, 0.07, 0.035], [0.58, 0.38, 0.09], LIGHT.valves),
+      uSlim: this.slide(0, 1, 0.6, 0.35, 0.6, 0.6),
+      uHome: this.slide(0, 0, 0, 0, 0, 1), // is this just a room?
+      uNeon: this.tone([0.88, 0.2, 0.56], [0.86, 0.73, 0.17], [0.16, 0.74, 0.8], [0.95, 0.15, 0.08], [0.95, 0.7, 0.22], LIGHT.dials),
+      uLampReach: this.slide(9, 4.5, 7, 9, 8, 7),
+      uDay2: this.tone([0.225, 0.14, 0.355], [0.29, 0.165, 0.36], [0.5, 0.17, 0.54], [0.22, 0.1, 0.095], [0.085, 0.165, 0.12], LIGHT.right),
       uFlash: { value: 0 },
       uWash: { value: new THREE.Color(0, 0, 0) }, // from the left
       uWash2: { value: new THREE.Color(0, 0, 0) }, // and from the right
@@ -183,6 +194,7 @@ export class Scene {
     this.rave = new Rave(this);
     this.panther = new Constellation(this);
     this.buildPost();
+    for (const t of this.tones) t.set(1, HOME); // the first thing you see is just a room
   }
 
   // ---------------------------------------------------------------- materials
@@ -232,7 +244,7 @@ export class Scene {
     );
   }
 
-  room({ tint = [1, 1, 1], tint2, tint3, glow = [0, 0, 0], glow2, glow3, rainbow = 0, gloss = 0, define = {}, cell = [0.034, 0.062], seed = 0, wordy = 0.16, sideways = false, base = 0.46, tinted = false, side = THREE.FrontSide } = {}) {
+  room({ tint = [1, 1, 1], tint2, tint3, real, glow = [0, 0, 0], glow2, glow3, realGlow, rainbow = 0, gloss = 0, define = {}, cell = [0.034, 0.062], seed = 0, wordy = 0.16, sideways = false, base = 0.46, tinted = false, side = THREE.FrontSide } = {}) {
     return new THREE.ShaderMaterial({
       vertexShader: ROOM_VERT,
       fragmentShader: ROOM_FRAG,
@@ -240,9 +252,9 @@ export class Scene {
       defines: { ...(tinted ? { TINTED: 1 } : {}), ...define },
       uniforms: {
         ...this.shared,
-        uTint: this.tone(tint, tint2, tint3),
-        uGlow: this.tone(glow, glow2, glow3),
-        uRainbow: rainbow ? this.slide(0, rainbow, 0) : { value: 0 },
+        uTint: this.tone(tint, tint2, tint3, undefined, undefined, real),
+        uGlow: this.tone(glow, glow2, glow3, undefined, undefined, realGlow),
+        uRainbow: rainbow ? this.slide(0, rainbow, 0, 0, 0, 1) : { value: 0 },
         uGloss: { value: gloss },
         ...(define.DESK ? { uFoot: { value: this.feet } } : {}),
         ...(define.EQ ? { uBars: this.bars, uEq: this.slide(0, 0, 1) } : {}),
@@ -268,13 +280,13 @@ export class Scene {
     return m;
   }
 
-  halo(color, size, at, parent = this.scene, opacity = 1, color2, color3) {
+  halo(color, size, at, parent = this.scene, opacity = 1, color2, color3, real) {
     const s = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: this.glow, color: new THREE.Color(...color), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity }),
     );
     s.scale.setScalar(size);
     s.position.copy(at);
-    this.blend(s.material.color, [color, color2, color3]);
+    this.blend(s.material.color, [color, color2, color3, undefined, undefined, real]);
     parent.add(s);
     return s;
   }
@@ -286,9 +298,9 @@ export class Scene {
     const wall = new THREE.PlaneGeometry(22, 8).translate(0, 2.6, -2.25);
     const shell = (m) => (this.backdrop.push(m), m); // what the sky replaces when you look down into the water
     this.backdrop = [];
-    shell(this.add(wall, this.room({ tint2: [1.02, 0.9, 1], seed: 1, wordy: 0.2, define: { WALL: 1 } })));
+    shell(this.add(wall, this.room({ tint2: [1.02, 0.9, 1], real: REAL.wall, seed: 1, wordy: 0.2, define: { WALL: 1 } })));
     const table = new THREE.PlaneGeometry(22, 10).rotateX(-Math.PI / 2).translate(0, -0.25, 1.2);
-    shell(this.add(table, this.room({ tint: [1.12, 1.08, 1.2], tint2: [1.42, 1.08, 0.48], tint3: [1.15, 1.15, 1.15], seed: 2, cell: [0.027, 0.056], gloss: 0.8, define: { DESK: 1 } })));
+    shell(this.add(table, this.room({ tint: [1.12, 1.08, 1.2], tint2: [1.42, 1.08, 0.48], tint3: [1.15, 1.15, 1.15], real: REAL.desk, seed: 2, cell: [0.027, 0.056], gloss: 0.8, define: { DESK: 1 } })));
 
     // The shelf, and more records than anyone needs.
     const L = -0.66;
@@ -302,7 +314,7 @@ export class Scene {
         { size: [0.045, 1.4, 0.34], at: [L - 0.02, 1.12, -2.07] },
         { size: [0.045, 0.85, 0.34], at: [2.55, 1.0, -2.07] },
       ]),
-      this.room({ tint: [0.95, 0.92, 1], tint2: [1.7, 1.2, 0.56], seed: 3, cell: [0.03, 0.05], tinted: true }),
+      this.room({ tint: [0.95, 0.92, 1], tint2: [1.7, 1.2, 0.56], real: REAL.shelf, seed: 3, cell: [0.03, 0.05], tinted: true }),
     )));
     shell(this.add(new THREE.PlaneGeometry(wide, 0.8).translate(mid, 1.02, -2.24), new THREE.MeshBasicMaterial({ color: 0x06030d })));
     const spines = [];
@@ -319,11 +331,11 @@ export class Scene {
       }
       x += w;
     }
-    shell(this.add(boxes(spines), this.room({ tint: [1.12, 1.1, 1.3], tint2: [1.35, 1.5, 1.2], tint3: [0.8, 0.8, 0.9], rainbow: 1, define: { EQ: 1 }, seed: 5, cell: [0.026, 0.0185], sideways: true, wordy: 0.42, tinted: true, base: 0.5 })));
+    shell(this.add(boxes(spines), this.room({ tint: [1.12, 1.1, 1.3], tint2: [1.35, 1.5, 1.2], tint3: [0.8, 0.8, 0.9], rainbow: 1, define: { EQ: 1 }, real: REAL.spines, seed: 5, cell: [0.026, 0.0185], sideways: true, wordy: 0.42, tinted: true, base: 0.5 })));
 
     // A plant that has seen things.
     const pot = new THREE.LatheGeometry([V(0.001, -0.25, 0), V(0.15, -0.25, 0), V(0.2, 0.06, 0), V(0.225, 0.06, 0), V(0.228, 0.12, 0), V(0.205, 0.12, 0), V(0.2, 0.08, 0), V(0.001, 0.08, 0)].map((p) => new THREE.Vector2(p.x, p.y)), 40);
-    const potMesh = this.cast(this.add(pot, this.room({ tint: [1.05, 1, 1.15], tint2: [2.0, 1.55, 0.72], seed: 8 })));
+    const potMesh = this.cast(this.add(pot, this.room({ tint: [1.05, 1, 1.15], tint2: [2.0, 1.55, 0.72], real: REAL.pot, seed: 8 })));
     potMesh.position.set(-1.02, 0, -1.5);
     const leafPos = [];
     const leafNor = [];
@@ -358,7 +370,7 @@ export class Scene {
     leaves.setAttribute('normal', new THREE.Float32BufferAttribute(leafNor, 3));
     leaves.setAttribute('aTint', new THREE.Float32BufferAttribute(leafTint, 1));
     leaves.setIndex(leafIdx);
-    this.cast(this.add(leaves, this.room({ tint: [1.15, 1.2, 1.6], tint2: [0.85, 2.9, 1.6], tint3: [1, 1.15, 1.2], seed: 9, cell: [0.024, 0.04], tinted: true, side: THREE.DoubleSide, base: 0.42 })));
+    this.cast(this.add(leaves, this.room({ tint: [1.15, 1.2, 1.6], tint2: [0.85, 2.9, 1.6], tint3: [1, 1.15, 1.2], real: REAL.leaves, seed: 9, cell: [0.024, 0.04], tinted: true, side: THREE.DoubleSide, base: 0.42 })));
   }
 
   buildAmp() {
@@ -367,7 +379,7 @@ export class Scene {
         { size: [1.5, 0.43, 0.62], at: [-0.12, -0.035, -1.62] },
         { size: [0.36, 0.3, 0.34], at: [0.36, 0.33, -1.72], tint: 0.6 },
       ]),
-      this.room({ tint: [0.9, 0.86, 1], tint2: [0.98, 0.86, 1.02], seed: 12, tinted: true }),
+      this.room({ tint: [0.9, 0.86, 1], tint2: [0.98, 0.86, 1.02], real: REAL.amp, seed: 12, tinted: true }),
     ));
     // three valves
     this.valves = [];
@@ -401,7 +413,7 @@ export class Scene {
     });
     this.add(new THREE.PlaneGeometry(1.5, 0.008).translate(-0.12, 0.178, -1.305), this.plain([0.33, 0.25, 0.54], [0.5, 0.36, 0.34], [0.36, 0.4, 0.62]));
     this.meterHalo = this.halo([0.85, 0.1, 0.48], 1.7, V(-0.17, 0.05, -1.25), this.scene, 0.2, [0.8, 0.45, 0.08], [0.06, 0.5, 0.62]);
-    const ring = this.room({ tint: [2.3, 2.1, 2.8], tint2: [2.5, 1.9, 0.75], tint3: [2, 2, 2.3], seed: 16, base: 0.9 });
+    const ring = this.room({ tint: [2.3, 2.1, 2.8], tint2: [2.5, 1.9, 0.75], tint3: [2, 2, 2.3], real: REAL.ring, seed: 16, base: 0.9 });
     this.add(new THREE.TorusGeometry(0.06, 0.007, 8, 40).translate(0.36, 0.36, -1.54), ring);
     for (const x of [0.33, 0.5]) this.add(new THREE.TorusGeometry(0.052, 0.006, 8, 36).translate(x, 0.04, -1.3), ring);
   }
@@ -409,7 +421,7 @@ export class Scene {
   // ---------------------------------------------------------------- the turntable
 
   buildDeck() {
-    this.cast(this.add(boxes([{ size: [2.42, 0.15, 2.34], at: [0.08, -0.125, -0.03] }]), this.room({ tint: [0.95, 0.92, 1.05], tint2: [1.02, 0.88, 1.3], seed: 20, cell: [0.027, 0.052], gloss: 0.55, tinted: true })));
+    this.cast(this.add(boxes([{ size: [2.42, 0.15, 2.34], at: [0.08, -0.125, -0.03] }]), this.room({ tint: [0.95, 0.92, 1.05], tint2: [1.02, 0.88, 1.3], real: REAL.plinth, seed: 20, cell: [0.027, 0.052], gloss: 0.55, tinted: true })));
     this.add(new THREE.PlaneGeometry(2.42, 0.008).translate(0.08, -0.052, 1.141), this.plain([0.227, 0.169, 0.4], [0.45, 0.2, 0.22], [0.24, 0.24, 0.5]));
 
     // strobe dots around the rim, lit pink by the amp and white by the moon
@@ -427,23 +439,23 @@ export class Scene {
           float moon = smoothstep(-.170, -.165, a) * step(a, .25);
           vec3 c = mix(uNeon, uFar, moon);
           c = mix(c, .82 * mix(vec3(.4), clamp(abs(mod(fract(a - uTime * .05) * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.), .85), uHues);
-          vec3 col = vec3(.05, .035, .1) + c * dot_ * (.62 + .5 * g + .12 * uBeat);
+          vec3 col = mix(vec3(.05, .035, .1), vec3(.05, .046, .042), uHome) + c * dot_ * (.62 + .5 * g + .12 * uBeat);
           gl_FragColor = vec4(col * uDip, 1.);
         }`,
     });
     this.cast(this.add(new THREE.CylinderGeometry(1.04, 1.045, 0.058, 160, 1, true).translate(0, -0.023, 0), dots));
-    this.add(new THREE.RingGeometry(0.998, 1.04, 160).rotateX(-Math.PI / 2).translate(0, 0.0055, 0), this.room({ tint: [1.15, 0.95, 1.7], tint2: [1.35, 1.1, 1.7], seed: 21, cell: [0.02, 0.03], base: 0.5 }));
+    this.add(new THREE.RingGeometry(0.998, 1.04, 160).rotateX(-Math.PI / 2).translate(0, 0.0055, 0), this.room({ tint: [1.15, 0.95, 1.7], tint2: [1.35, 1.1, 1.7], real: REAL.rim, seed: 21, cell: [0.02, 0.03], base: 0.5 }));
 
     // power, two knobs, pitch slider
     this.power = this.add(new THREE.CylinderGeometry(0.048, 0.052, 0.045, 28).translate(-0.83, -0.03, 0.86), this.room({ tint: [0.6, 0.2, 0.4], tint2: [0.5, 0.4, 0.2], glow: [0.85, 0.12, 0.42], glow2: [0.84, 0.66, 0.12], tint3: [0.2, 0.4, 0.5], glow3: [0.12, 0.62, 0.7], seed: 22, cell: [0.02, 0.034], wordy: 0 }));
     this.halo([0.9, 0.1, 0.4], 0.34, V(-0.83, 0.02, 0.88), this.scene, 0.3, [0.85, 0.55, 0.1], [0.06, 0.55, 0.65]);
-    const knob = this.room({ tint: [1.5, 1.4, 1.9], seed: 23, cell: [0.018, 0.03] });
+    const knob = this.room({ tint: [1.5, 1.4, 1.9], real: REAL.knob, seed: 23, cell: [0.018, 0.03] });
     this.add(new THREE.CylinderGeometry(0.034, 0.038, 0.05, 24).translate(-0.64, -0.03, 0.96), knob);
     this.add(new THREE.CylinderGeometry(0.034, 0.038, 0.05, 24).translate(-0.53, -0.03, 0.99), knob);
     const slider = [{ size: [0.012, 0.004, 0.42], at: [1.13, -0.048, 0.72], tint: 0.4 }];
     for (let i = 0; i < 9; i++) slider.push({ size: [i % 4 ? 0.035 : 0.055, 0.003, 0.006], at: [1.19, -0.048, 0.54 + i * 0.045], tint: 1.4 });
     slider.push({ size: [0.075, 0.035, 0.04], at: [1.13, -0.03, 0.66], tint: 1.2 });
-    this.add(boxes(slider), this.room({ tint: [1.6, 1.5, 2], seed: 24, cell: [0.02, 0.032], tinted: true, base: 0.6 }));
+    this.add(boxes(slider), this.room({ tint: [1.6, 1.5, 2], real: REAL.knob, seed: 24, cell: [0.02, 0.032], tinted: true, base: 0.6 }));
   }
 
   // Polished metal: it mirrors the room, with the lamp's glow and a hard sheen from above.
@@ -455,7 +467,7 @@ export class Scene {
     return new THREE.ShaderMaterial({
       vertexShader: ROOM_VERT,
       side: THREE.DoubleSide,
-      uniforms: { ...this.shared, uTint: { value: new THREE.Color(...tint) }, uCell: { value: new THREE.Vector2(...cell) }, uSeed: { value: seed }, uStreaks: { value: streaks }, uType: { value: type }, uShine: this.shine, uLow: (this.lowTone ??= this.tone([0.105, 0.078, 0.18])), uHigh: (this.highTone ??= this.tone([0.56, 0.5, 0.76], undefined, undefined, [0.62, 0.53, 0.52], [0.5, 0.56, 0.5])), uGlint: (this.glintTone ??= this.tone([0.8, 0.1, 0.45], [0.8, 0.1, 0.45], [0.8, 0.1, 0.45], [0.8, 0.12, 0.08], [0.7, 0.5, 0.14])) },
+      uniforms: { ...this.shared, uTint: this.tone(...same(tint)), uCell: { value: new THREE.Vector2(...cell) }, uSeed: { value: seed }, uStreaks: { value: streaks }, uType: { value: type }, uShine: this.shine, uLow: (this.lowTone ??= this.tone([0.105, 0.078, 0.18])), uHigh: (this.highTone ??= this.tone([0.56, 0.5, 0.76], undefined, undefined, [0.62, 0.53, 0.52], [0.5, 0.56, 0.5])), uGlint: (this.glintTone ??= this.tone([0.8, 0.1, 0.45], [0.8, 0.1, 0.45], [0.8, 0.1, 0.45], [0.8, 0.12, 0.08], [0.7, 0.5, 0.14])) },
       fragmentShader: `${TEXT}
         ${SKIN}
         uniform vec3 uTint, uShine, uLow, uHigh, uGlint; uniform vec2 uCell; uniform float uSeed, uStreaks, uType;
@@ -488,9 +500,9 @@ export class Scene {
     const globe = new THREE.ShaderMaterial({
       uniforms: {
         ...this.shared,
-        uDisc: this.tone([0.56, 0.555, 0.535], [0.58, 0.53, 0.18], [0.56, 0.47, 0.56]),
-        uType1: this.tone([0.945, 0.94, 0.915], [0.9, 0.845, 0.45], [0.95, 0.87, 0.95]),
-        uType2: this.tone([1, 1, 0.98], [0.99, 0.965, 0.76]),
+        uDisc: this.tone([0.56, 0.555, 0.535], [0.58, 0.53, 0.18], [0.56, 0.47, 0.56], undefined, undefined, LAMP.glass),
+        uType1: this.tone([0.945, 0.94, 0.915], [0.9, 0.845, 0.45], [0.95, 0.87, 0.95], undefined, undefined, LAMP.ink),
+        uType2: this.tone([1, 1, 0.98], [0.99, 0.965, 0.76], undefined, undefined, undefined, LAMP.word),
       },
       vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `${TEXT}
@@ -535,11 +547,11 @@ export class Scene {
     const stand = new THREE.ShaderMaterial({
       uniforms: {
         ...this.shared,
-        uWood1: this.tone([0.15, 0.105, 0.27], [0.3, 0.125, 0.1], [0.26, 0.08, 0.27]),
-        uWood2: this.tone([0.34, 0.29, 0.52], [0.62, 0.315, 0.165], [0.56, 0.23, 0.55]),
-        uType1: this.tone([0.38, 0.31, 0.6], [0.62, 0.33, 0.24], [0.6, 0.28, 0.6]),
-        uType2: this.tone([0.74, 0.7, 0.92], [0.98, 0.62, 0.36], [0.92, 0.6, 0.9]),
-        uType3: this.tone([0.95, 0.94, 1], [1, 0.9, 0.74]),
+        uWood1: this.tone([0.15, 0.105, 0.27], [0.3, 0.125, 0.1], [0.26, 0.08, 0.27], undefined, undefined, LAMP.wood),
+        uWood2: this.tone([0.34, 0.29, 0.52], [0.62, 0.315, 0.165], [0.56, 0.23, 0.55], undefined, undefined, LAMP.woodLit),
+        uType1: this.tone([0.38, 0.31, 0.6], [0.62, 0.33, 0.24], [0.6, 0.28, 0.6], undefined, undefined, LAMP.grain),
+        uType2: this.tone([0.74, 0.7, 0.92], [0.98, 0.62, 0.36], [0.92, 0.6, 0.9], undefined, undefined, LAMP.grainLit),
+        uType3: this.tone([0.95, 0.94, 1], [1, 0.9, 0.74], undefined, undefined, undefined, LAMP.grainWord),
       },
       vertexShader: ROOM_VERT,
       fragmentShader: `${TEXT}
@@ -582,9 +594,9 @@ export class Scene {
           vec2 t = skin(vP, vN, vec2(.030, .046), 43., .3);
           // upright smears, as on the side
           float band = .5 + .5 * sin(d.x * 7.5 + .9) * cos(d.x * 3.1 - .5);
-          vec3 lit = mix(uCatch, vec3(.60, .57, .70), smoothstep(-.7, .8, d.y));
+          vec3 lit = mix(uCatch, mix(vec3(.60, .57, .70), vec3(.62, .60, .56), uHome), smoothstep(-.7, .8, d.y));
           float edge = smoothstep(.35, 1., abs(d.x)) * .55 + smoothstep(.1, -1., d.y) * .6;
-          vec3 c = mix(vec3(.085, .060, .135), lit, clamp(edge + .55 * smoothstep(.42, .88, band), 0., 1.));
+          vec3 c = mix(mix(vec3(.085, .060, .135), vec3(.085, .078, .070), uHome), lit, clamp(edge + .55 * smoothstep(.42, .88, band), 0., 1.));
           c *= .62 + .95 * t.x + .35 * t.x * t.y;
           c *= 1. - .55 * smoothstep(.42, .30, length(d)); // the shade under the post
           gl_FragColor = vec4(c * mix(.66, 1., uRoom) * uDip, 1.);
@@ -634,7 +646,7 @@ export class Scene {
     head.rotation.set(0.12, -0.32, 0);
     this.arm.add(head);
     this.cast(this.add(boxes([{ size: [0.082, 0.03, 0.17], at: [0, 0, 0] }]), lilac, head));
-    this.add(boxes([{ size: [0.05, 0.018, 0.1], at: [0, -0.02, 0.01] }]), new THREE.MeshBasicMaterial({ color: 0x9a86a6 }), head);
+    this.add(boxes([{ size: [0.05, 0.018, 0.1], at: [0, -0.02, 0.01] }]), this.plain(...same([0.604, 0.525, 0.651])), head);
     const lift = new THREE.CatmullRomCurve3([V(0.035, 0.0, 0.03), V(0.08, 0.006, 0.045), V(0.125, 0.018, 0.04)]);
     this.add(new THREE.TubeGeometry(lift, 12, 0.005, 8), silver, head);
     // a generous invisible handle
@@ -655,8 +667,8 @@ export class Scene {
       feet.push({ size: [0.2, 0.05, 0.2], at: [x, -0.225, z], tint: 0.4 });
       this.add(new THREE.CylinderGeometry(0.018, 0.018, 0.006, 18).translate(x < 0 ? -1.07 : 1.23, -0.047, z < 0 ? -1.14 : 1.08), steel);
     }
-    this.cast(this.add(boxes(feet), this.room({ tint: [0.6, 0.55, 0.8], tint2: [0.7, 0.55, 0.7], seed: 171, tinted: true })));
-    const keys = this.room({ tint: [1.5, 1.35, 2.1], tint2: [1.9, 1.5, 1.6], tint3: [1.3, 1.5, 2], seed: 172, cell: [0.017, 0.028], wordy: 0, tinted: true, gloss: 1 });
+    this.cast(this.add(boxes(feet), this.room({ tint: [0.6, 0.55, 0.8], tint2: [0.7, 0.55, 0.7], real: REAL.feet, seed: 171, tinted: true })));
+    const keys = this.room({ tint: [1.5, 1.35, 2.1], tint2: [1.9, 1.5, 1.6], tint3: [1.3, 1.5, 2], real: REAL.knob, seed: 172, cell: [0.017, 0.028], wordy: 0, tinted: true, gloss: 1 });
     this.cast(this.add(boxes([{ size: [0.105, 0.022, 0.06], at: [-0.99, -0.04, 1.03] }, { size: [0.06, 0.016, 0.035], at: [-0.42, -0.043, 1.07], tint: 1.3 }, { size: [0.06, 0.016, 0.035], at: [-0.34, -0.043, 1.07], tint: 0.8 }]), keys));
     this.add(new THREE.TorusGeometry(0.062, 0.004, 8, 40).rotateX(Math.PI / 2).translate(-0.83, -0.046, 0.86), steel);
     // amplifier: a lip, a row of switches, vents behind the valves
@@ -910,7 +922,8 @@ export class Scene {
       s.mesh.material.forEach((m) => (m.map?.dispose(), m.dispose()));
     }
     this.pickable = this.pickable.filter((m) => m.userData.pick.kind !== 'song');
-    const step = clamp(1.75 / Math.max(songs.length, 1), 0.052, 0.098);
+    this.thumbs = matchMedia('(max-width: 820px), (max-height: 480px)').matches; // no list to pick from, only fingers
+    const step = clamp(1.75 / Math.max(songs.length, 1), 0.052, this.thumbs ? 0.17 : 0.098);
     this.spines = songs.map((song, i) => {
       const w = step * 0.84;
       const h = 0.71;
@@ -918,13 +931,13 @@ export class Scene {
       c.width = 1024;
       c.height = Math.round((1024 * w) / h);
       const g = c.getContext('2d');
-      const paint = (look = SPINES.usual) => {
+      const paint = (look) => {
         g.fillStyle = look.back;
         g.fillRect(0, 0, c.width, c.height);
         g.fillStyle = 'rgba(0,0,0,.35)';
         g.fillRect(0, c.height - 7, c.width, 7);
         g.fillRect(0, 0, c.width, 4);
-        const size = c.height * 0.56;
+        const size = Math.min(c.height * 0.56, 76);
         g.textBaseline = 'middle';
         g.font = `700 ${size}px "DejaVu Sans Mono", monospace`;
         g.fillStyle = '#fff';
@@ -933,15 +946,16 @@ export class Scene {
         if (used < 760) {
           g.font = `400 ${size * 0.72}px "DejaVu Sans Mono", monospace`;
           g.fillStyle = look.small;
+          g.globalAlpha = 0.78;
           g.fillText(song.artist ?? '', used + 40, c.height * 0.54, 990 - used - 40);
         }
       };
-      paint();
+      paint(this.cardboard(i));
       const map = new THREE.CanvasTexture(c);
       map.anisotropy = 8;
       map.center.set(0.5, 0.5);
       const face = new THREE.MeshBasicMaterial({ map });
-      const edge = new THREE.MeshBasicMaterial({ color: 0x140b2b });
+      const edge = new THREE.MeshBasicMaterial({ color: this.cardboard(i).edge });
       const box = new THREE.BoxGeometry(w, h, 0.26);
       // turn the lettering so it runs down the spine
       const uv = box.attributes.uv;
@@ -954,21 +968,39 @@ export class Scene {
       const repaint = (look) => {
         paint(look);
         map.needsUpdate = true;
-        edge.color.setHex(look.edge);
+        edge.color.set(look.edge);
       };
-      return { mesh, face, repaint, out: 0, hot: 0 };
+      return { mesh, face, repaint, wide: step, out: 0, hot: 0 };
     });
+  }
+
+  // What colour the front records are right now, part of the way from one look to the next.
+  cardboard(i) {
+    const [from, to] = this.shelves;
+    const k = ease(0, 1, this.fade);
+    const mix = (a, b) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
+    return { back: mix(from.back[i % from.back.length], to.back[i % to.back.length]), small: mix(from.small, to.small), edge: mix(from.edge, to.edge) };
+  }
+
+  // Start changing everything over. draw() does it bit by bit.
+  become(name, words, index) {
+    this.current = index;
+    this.words = { extra: words, room: name, done: 0 };
+    const now = this.spines.map((_, i) => this.cardboard(i)); // even if they were still changing
+    if (now.length) this.shelves = [{ back: now.map((c) => c.back), small: now[0].small, edge: now[0].edge }, SPINES[name] ?? SPINES.usual];
+    this.painted = 0;
   }
 
   // A new record on the platter: its words, its city, its water.
   putOn(song, index) {
-    this.current = index;
-    setWords(this.shared.uWords.value, [song.title, song.artist ?? ''], song.scene);
-    const look = SPINES[song.scene] ?? SPINES.usual;
-    if (look !== (this.shelf ?? SPINES.usual)) for (const sp of this.spines) sp.repaint(look);
-    this.shelf = look;
+    this.become(song.scene, [song.title, song.artist ?? ''], index);
     if (song.scene === 'let_it_happen') this.currents.reset();
     else if (song.scene === 'night_drive') this.buildCity(index + 1);
+  }
+
+  // Nobody has picked anything.
+  goHome() {
+    this.become('home', [], -1);
   }
 
   // The record is just a record again.
@@ -981,7 +1013,19 @@ export class Scene {
     const x = ((clientX - b.left) / b.width) * 2 - 1;
     const y = 1 - ((clientY - b.top) / b.height) * 2;
     this.ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
-    return this.ray.intersectObjects(this.pickable, false)[0]?.object.userData.pick ?? null;
+    const hit = this.ray.intersectObjects(this.pickable, false)[0]?.object.userData.pick;
+    if (hit || !this.thumbs) return hit ?? null;
+    // a finger that just missed a record meant the nearest one
+    const [px, py] = [clientX - b.left, clientY - b.top];
+    let [best, near] = [null, 16];
+    for (const { mesh, wide } of this.spines) {
+      const { x: mx, y: my } = mesh.position;
+      const [l, t] = this.spot(mx - wide / 2, my + 0.36, -1.87).map((v, i) => v * [b.width, b.height][i]);
+      const [r, d] = this.spot(mx + wide / 2, my - 0.36, -1.87).map((v, i) => v * [b.width, b.height][i]);
+      const off = Math.hypot(Math.max(l - px, px - r, 0), Math.max(t - py, py - d, 0));
+      if (off < near) [best, near] = [mesh.userData.pick, off];
+    }
+    return best;
   }
 
   // Where a point in the room lands on the canvas, as fractions across and down.
@@ -1044,28 +1088,41 @@ export class Scene {
 
   // s: seconds since the needle dropped. bye: seconds since the music stopped. arm: 0 parked, 1 playing.
   // side: progress through the song. away: 0 here, 1 packed up in a hurry.
-  draw({ dt, now, s: seconds, bye: after = 0, arm, lift, side, away, vinylTurn, kick, level, dip, playing, hover, song, time = 0, moving = false, resumed = null }) {
+  draw({ dt, now, s: seconds, bye: after = 0, arm, lift, side, away, vinylTurn, kick, level, dip, playing, hover, song, time = 0, moving = false, resumed = null, home = false }) {
     const u = this.shared;
-    const liquid = song.scene === 'let_it_happen';
-    const hot = song.scene === 'liquid_chrome';
-    const loud = song.scene === 'warehouse';
-    const prowling = song.scene === 'star_panther';
+    const liquid = !home && song.scene === 'let_it_happen';
+    const hot = !home && song.scene === 'liquid_chrome';
+    const loud = !home && song.scene === 'warehouse';
+    const prowling = !home && song.scene === 'star_panther';
     const sec = liquid || hot || loud || prowling ? 0 : seconds;
     const bye = liquid || hot || loud || prowling ? 0 : after;
-    this.mood = clamp(this.mood + clamp((liquid ? 1 : 0) - this.mood, -dt * 0.9, dt * 0.9));
-    this.heat = clamp(this.heat + clamp((hot ? 1 : 0) - this.heat, -dt * 0.9, dt * 0.9));
-    this.hall = clamp(this.hall + clamp((loud ? 1 : 0) - this.hall, -dt * 0.9, dt * 0.9));
-    this.wild = clamp(this.wild + clamp((prowling ? 1 : 0) - this.wild, -dt * 0.9, dt * 0.9));
     // every colour in the room slides over to the new record's
-    const look = Math.max(0, PALETTES.indexOf(song.scene));
+    const look = home ? HOME : Math.max(0, PALETTES.indexOf(song.scene));
     if (look !== this.palette) {
+      this.pace = look === HOME || this.palette === HOME ? 1 / SLOWLY : 0.9; // from an ordinary room into a song is a long way
       this.palette = look;
       this.fade = 0;
       for (const t of this.tones) t.mark();
     }
     if (this.fade < 1) {
-      this.fade = Math.min(1, this.fade + dt * 0.9);
+      this.fade = Math.min(1, this.fade + dt * this.pace);
       for (const t of this.tones) t.set(ease(0, 1, this.fade), look);
+    }
+    const slide = (v, on) => clamp(v + clamp((on ? 1 : 0) - v, -dt * this.pace, dt * this.pace));
+    this.mood = slide(this.mood, liquid);
+    this.heat = slide(this.heat, hot);
+    this.hall = slide(this.hall, loud);
+    this.wild = slide(this.wild, prowling);
+    this.rest = slide(this.rest, home);
+    // the words on the walls and the front records come along a little at a time
+    if (this.words && this.words.done < WORD_ROWS) {
+      const to = Math.max(this.words.done, Math.ceil(this.fade * WORD_ROWS));
+      if (to > this.words.done) setWords(u.uWords.value, this.words.extra, this.words.room, this.words.done, to);
+      this.words.done = to;
+    }
+    if (this.painted < 1 && (this.fade >= 1 || this.fade - this.painted > 0.07)) {
+      this.painted = this.fade;
+      this.spines.forEach((sp, i) => sp.repaint(this.cardboard(i)));
     }
     const mood = ease(0, 1, this.mood);
 
@@ -1079,7 +1136,7 @@ export class Scene {
     const heat = ease(0, 1, this.heat);
     const hall = ease(0, 1, this.hall);
     const wild = ease(0, 1, this.wild);
-    u.uRoom.value = Math.max(this.wet.value, mood, heat, hall, wild);
+    u.uRoom.value = Math.max(this.wet.value, mood, heat, hall, wild, ease(0, 1, this.rest));
     this.floor.visible = Math.max(mood, heat, hall, wild) < 0.995;
     this.currents.step({ dt, resumed, bye: after, time: liquid ? time : -9, song, away, show: mood, moving: liquid && moving, turn: vinylTurn });
 
@@ -1196,8 +1253,10 @@ export class Scene {
 
     // the shelf
     this.spines.forEach((sp, i) => {
-      sp.out += ((i === hover ? 1 : 0) - sp.out) * Math.min(1, dt * 10);
-      sp.hot += ((i === this.current ? 1 : 0) - sp.hot) * Math.min(1, dt * 4);
+      // on a phone they lean out one after another now and then: pick me
+      const wink = home && this.thumbs && !this.calm ? Math.sin(Math.PI * clamp(((now + 4) % 6 - i * 0.16) / 0.6)) : 0;
+      sp.out += (Math.max(i === hover ? 1 : 0, 0.8 * wink) - sp.out) * Math.min(1, dt * 10);
+      sp.hot += ((i === this.current ? 1 : 0) - sp.hot) * Math.min(1, dt * 4 * this.pace);
       sp.mesh.position.z = -2 + 0.05 * sp.hot + 0.12 * sp.out;
       const dim = 0.42 + 0.5 * u.uRoom.value + 0.5 * sp.out;
       sp.face.color.setRGB(dim + 0.75 * sp.hot, dim * (1 - 0.35 * sp.hot) + this.spineGold.value * sp.hot, dim + this.spineHot.value * sp.hot).multiplyScalar(dip);

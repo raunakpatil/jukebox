@@ -7,6 +7,7 @@ import * as tide from './let_it_happen.js';
 import * as chrome from './liquid_chrome.js';
 import * as house from './warehouse.js';
 import * as cat from './star_panther.js';
+import { ROUND as AT_HOME } from './home.js';
 
 const $ = (s) => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -33,6 +34,7 @@ let scene = null;
 let hover = -1;
 
 // phase: parked → landing → on → goodnight → parked
+// Parked means nobody has picked anything, and the room is just a room.
 // Changing the record or pausing goes through leaving: everything packs up and the arm goes home.
 // Paused is resting: a plain record, waiting. Playing again drops the needle and the picture starts over.
 // s: seconds since the needle dropped. bye: seconds since the last note. time: where the song is.
@@ -106,6 +108,7 @@ function park() {
   Object.assign(show, { phase: 'parked', time: 0, side: 0, from: 0, resumed: null, want: false, coast: (Math.PI * 2) / act().TURN });
   rewind();
   if (sound.state === 'ended') put(songs[current], false); // back to the start, ready to go again
+  goHome();
   refresh();
 }
 
@@ -127,19 +130,30 @@ function lower(waitToPlay = true) {
   Object.assign(show, { phase: 'landing', cue: 0, away: 0, upNext: null, waitToPlay });
 }
 
+// Everything back to the colour it really is.
+function goHome() {
+  scene?.goHome();
+  showCode('home');
+  sleeve.putAway();
+  markCurrent(-1);
+  document.title = 'Night Drive Jukebox';
+}
+
 function putOn(index, play) {
   current = index;
   const song = songs[index];
   Object.assign(show, { phase: play ? 'landing' : 'parked', cue: 0, away: 0, upNext: null, time: 0, side: 0, from: 0, resumed: null, waitToPlay: false, want: play });
   rewind();
-  showCode(song.scene);
-  scene?.putOn(song, index);
-  sleeve.show(song);
+  if (play) {
+    showCode(song.scene);
+    scene?.putOn(song, index);
+    sleeve.show(song);
+    document.title = `${song.title} · Night Drive Jukebox`;
+  } else goHome();
   el.from.href = song.link;
   el.from.textContent = song.from;
   el.from.setAttribute('aria-label', `${song.title} on ${song.from}`);
   history.replaceState(null, '', index ? `#${slug(song.title)}` : location.pathname + location.search);
-  document.title = `${song.title} · Night Drive Jukebox`;
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: song.title, artist: song.artist ?? '', artwork: song.cover ? [{ src: song.cover }] : [] });
   refresh();
 }
@@ -205,11 +219,11 @@ function refresh() {
 }
 
 function markCurrent(index) {
-  const { credit } = songs[index];
+  const { credit, video, scene: look = 'home' } = songs[index] ?? {};
   el.credit.hidden = !credit;
   if (credit) [el.credit.textContent, el.credit.href] = [credit.text, credit.link];
-  $('#panel').classList.toggle('video', Boolean(songs[index].video)); // room for YouTube's player
-  document.body.dataset.scene = songs[index].scene;
+  $('#panel').classList.toggle('video', Boolean(video)); // room for YouTube's player
+  document.body.dataset.scene = look;
   el.songs.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-current', i === index));
   el.songs.children[index]?.scrollIntoView({ block: 'nearest' });
   placeTv();
@@ -315,11 +329,15 @@ canvas.addEventListener('click', (e) => {
 const LINE = 21;
 let lineCount = 0;
 const pages = {};
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 async function showCode(name) {
+  if (el.file.textContent === `${name}.js` && lineCount) return;
   el.file.textContent = `${name}.js`;
   pages[name] ??= fetch(`${name}.js`).then((r) => r.text());
-  const source = (await pages[name].catch(() => '')).trimEnd().split(/\r?\n/);
+  el.code.classList.add('turning');
+  const [source] = await Promise.all([pages[name].catch(() => ''), lineCount && wait(320)]).then(([text]) => [text.trimEnd().split(/\r?\n/)]);
   if (el.file.textContent !== `${name}.js`) return; // the record changed while we were reading
+  el.code.classList.remove('turning');
   const words = /(\/\/.*$)|('[^']*')|\b(export|const|let|function|return|if|for|of|new)\b|\b(\d+\.?\d*|\.\d+)\b|\b([A-Za-z_]\w*)(?=\()|([=+\-*/%<>?!&|]+)/g;
   const kinds = ['c', 'str', 'k', 'num', 'f', 'o'];
   lineCount = source.length;
@@ -349,7 +367,7 @@ let lit = null;
 function scrollCode(s) {
   if (!lineCount) return;
   // Once through per round trip, joining up seamlessly with its own second copy.
-  let at = (Math.max(0, s) * lineCount) / act().ROUND;
+  let at = (Math.max(0, s) * lineCount) / (show.phase === 'parked' ? AT_HOME : act().ROUND);
   if (at >= lineCount + 2) at = 2 + ((at - 2) % lineCount);
   const top = Math.max(0, at - 2);
   el.lines.style.transform = `translateY(${-top * LINE}px)`;
@@ -466,7 +484,7 @@ function frame(stamp) {
   if (song) scene?.draw({
     dt, now: stamp / 1000, s: show.s, bye: show.bye, arm: over, lift: show.lift, side: show.side, away: show.away,
     vinylTurn: show.vinyl, kick, level: playing ? 0.36 + 0.6 * hit : 0, dip: show.dip, playing, hover, song, time: show.time, resumed: show.resumed,
-    moving: (show.phase === 'on' && playing) || show.phase === 'goodnight' || show.phase === 'leaving',
+    home: show.phase === 'parked' && show.hold === null, moving: (show.phase === 'on' && playing) || show.phase === 'goodnight' || show.phase === 'leaving',
   });
   sleeve.frame(stamp, kick, playing);
   scrollCode(show.s);
@@ -560,7 +578,6 @@ async function begin() {
   if (songs.length) {
     const linked = songs.findIndex((s) => `#${slug(s.title)}` === decodeURIComponent(location.hash));
     putOn(Math.max(0, linked), false);
-    markCurrent(current);
     put(songs[current], false);
     warmUp(songs);
     setTimeout(() => crackle.ready(), 1500);
