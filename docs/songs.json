@@ -60,5 +60,17 @@
     "uploader": "Astrx1x",
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/4d/16/55/4d165549-3d11-86dc-fcbf-be7fe0bcadfb/18UMGIM00002.rgb.jpg/600x600bb.jpg",
     "credit": { "text": "Panther model: kenchoo, NMC BC (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/black-panther-7fca11c89cca4362a525c891a8345112" }
+  },
+  {
+    "title": "F1",
+    "artist": "Hans Zimmer, LSIMS Remix",
+    "scene": "grand_prix",
+    "soundcloud": "https://soundcloud.com/lsims-dj/hans-zimmer-f1-lsims",
+    "bpm": 111,
+    "kick": 0.1,
+    "drums": 17.4,
+    "uploader": "LSIMS",
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c6/35/33/c6353341-30ab-16f9-84de-9ec481f1b04b/075679607966.jpg/600x600bb.jpg",
+    "credit": { "text": "Car model: Abu Saif (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/2026-formula-1-car-900b2d93db1b4fd7bfce436067e25287" }
   }
 ]

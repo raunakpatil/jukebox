@@ -7,6 +7,7 @@ import * as tide from './let_it_happen.js';
 import * as chrome from './liquid_chrome.js';
 import * as house from './warehouse.js';
 import * as cat from './star_panther.js';
+import * as race from './grand_prix.js';
 import { ROUND as AT_HOME } from './home.js';
 
 const $ = (s) => document.querySelector(s);
@@ -22,7 +23,7 @@ const el = {
 };
 
 // Which visuals go with which record.
-const acts = { night_drive: night, let_it_happen: tide, liquid_chrome: chrome, warehouse: house, star_panther: cat };
+const acts = { night_drive: night, let_it_happen: tide, liquid_chrome: chrome, warehouse: house, star_panther: cat, grand_prix: race };
 const act = () => acts[songs[current]?.scene] ?? night;
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -328,6 +329,8 @@ canvas.addEventListener('click', (e) => {
 
 const LINE = 21;
 let lineCount = 0;
+let storyLine = 0; // if the page has a story in it, where it starts
+let reading = 0;
 const pages = {};
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 async function showCode(name) {
@@ -341,6 +344,7 @@ async function showCode(name) {
   const words = /(\/\/.*$)|('[^']*')|\b(export|const|let|function|return|if|for|of|new)\b|\b(\d+\.?\d*|\.\d+)\b|\b([A-Za-z_]\w*)(?=\()|([=+\-*/%<>?!&|]+)/g;
   const kinds = ['c', 'str', 'k', 'num', 'f', 'o'];
   lineCount = source.length;
+  storyLine = source.findIndex((line) => line.startsWith('export const STORY')) + 1;
   // Twice over, so the loop has somewhere to scroll to.
   el.lines.replaceChildren(
     ...[...source, ...source.slice(0, 40)].map((line, i) => {
@@ -369,9 +373,17 @@ function scrollCode(s) {
   // Once through per round trip, joining up seamlessly with its own second copy.
   let at = (Math.max(0, s) * lineCount) / (show.phase === 'parked' ? AT_HOME : act().ROUND);
   if (at >= lineCount + 2) at = 2 + ((at - 2) % lineCount);
+  let now = Math.floor(at);
+  if (storyLine && act().told && show.phase !== 'parked') {
+    // live commentary: the line that is happening now
+    const to = storyLine + act().told(show.time);
+    reading += Math.abs(to - reading) > 8 ? to - reading : (to - reading) * 0.09;
+    at = Math.abs(to - reading) < 0.02 ? to : reading;
+    now = to; // it lights up on the beat, and the page catches up
+  }
   const top = Math.max(0, at - 2);
   el.lines.style.transform = `translateY(${-top * LINE}px)`;
-  const row = el.lines.children[Math.floor(at)];
+  const row = el.lines.children[now];
   if (row !== lit) {
     lit?.classList.remove('at');
     row?.classList.add('at');
@@ -581,6 +593,7 @@ async function begin() {
     put(songs[current], false);
     warmUp(songs);
     setTimeout(() => crackle.ready(), 1500);
+    setTimeout(() => scene?.circuit.warm(), 2600);
   }
   document.body.classList.add('lit');
   requestAnimationFrame(frame);

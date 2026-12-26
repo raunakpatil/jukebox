@@ -12,6 +12,7 @@ const ROOM_WORDS = {
   liquid_chrome: ['chrome', 'liquid', 'mirror', 'melt', 'disco', 'light', 'very', 'slow', 'around', 'again', 'loop', 'glow'],
   warehouse: ['bass', 'sub', 'system', 'warehouse', 'strobe', 'smoke', 'red', 'loud', 'floor', 'booth', 'wheel', 'again'],
   star_panther: ['stars', 'night', 'gold', 'prowl', 'quiet', 'paw', 'moon', 'lake', 'eyes', 'orbit', 'leap', 'dark'],
+  grand_prix: ['pole', 'apex', 'grid', 'pit', 'slicks', 'flag', 'lap', 'box', 'push', 'podium', 'turn', 'fast'],
   home: ['home', 'listen', 'vinyl', 'needle', 'groove', 'coffee', 'plant', 'wood', 'sunday', 'warm', 'quiet', 'record'],
 };
 export const WORD_ROWS = 24;
