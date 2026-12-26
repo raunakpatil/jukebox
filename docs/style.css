@@ -3,6 +3,7 @@
 
 :root {
   color-scheme: dark;
+  --tv-edge: #6a57a6;
   --room: #05040a;
   --panel: #0a0b11;
   --bar: #10121b;
@@ -18,6 +19,8 @@
   --num: #ee9a6a;
   --pink: #ec3d9a;
 }
+[data-scene='let_it_happen'] { --tv-edge: #a8704a; }
+[data-scene='liquid_chrome'] { --tv-edge: #7480c4; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
@@ -76,20 +79,21 @@ svg { display: block; fill: currentColor; }
 .state[data-on='true'] i { background: #3ec46d; }
 #fps { display: inline-block; min-width: 8ch; text-align: right; }
 
-.pick { flex: 0 1 auto; min-height: 92px; overflow-y: auto; padding: 12px 0 8px; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+#panel { --list: 113px; }
+.pick { flex: none; height: var(--list); overflow-y: auto; padding: 12px 0 8px; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
 .pick h2 { padding: 0 16px 4px 16px; font: inherit; color: var(--dim); }
 #songs { list-style: none; padding: 0; }
 #songs li { display: flex; align-items: center; border-left: 3px solid transparent; }
 #songs li:hover { background: #12152280; }
 #songs li:has([aria-current='true']) { background: var(--at); border-left-color: var(--edge); }
-#songs a { flex: none; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 16px 6px 8px; font-size: 11px; color: var(--dim); text-decoration-color: var(--faint); text-underline-offset: 3px; }
+#songs a { flex: 0 99999 auto; min-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 16px 6px 8px; font-size: 11px; color: var(--dim); text-decoration-color: var(--faint); text-underline-offset: 3px; }
 #songs a:hover, #from:hover { color: var(--text); }
 #songs button {
   display: grid;
   grid-template-columns: 2.6ch minmax(0, auto) minmax(0, 1fr);
   gap: 1.6ch;
   align-items: baseline;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 34px;
   padding: 6px 8px 6px 16px;
@@ -105,7 +109,7 @@ svg { display: block; fill: currentColor; }
 #desk { flex: 1 1 0; min-height: 0; display: flex; border-top: 1px solid var(--line); }
 #tube { display: none; flex: none; width: 200px; height: 200px; background: #000; border-right: 1px solid var(--line); box-sizing: content-box; }
 #tube iframe { display: block; width: 200px; height: 200px; border: 0; }
-.video #tube { display: block; }
+.video.tv #tube { display: block; }
 .video #desk { flex: 1 0 200px; }
 #code { flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; mask-image: linear-gradient(#000 45%, transparent 96%); font-size: 12px; }
 #lines { padding-top: 6px; will-change: transform; }
@@ -120,10 +124,10 @@ svg { display: block; fill: currentColor; }
 #lines .o { color: #8fc7d6; }
 
 /* the sleeve, typed */
-#cover { flex: none; display: block; width: 100%; height: auto; aspect-ratio: 1; max-height: calc(100dvh - 310px); border-top: 1px solid var(--line); background: #0b0718; }
+#cover { flex: none; display: block; width: 100%; height: auto; aspect-ratio: 1; max-height: calc(100dvh - 42px - var(--list) - 100px - 62px); border-top: 1px solid var(--line); background: #0b0718; }
 
 /* a shorter sleeve while YouTube's player is out */
-.video #cover { max-height: calc(100dvh - 422px); }
+.video #cover { max-height: calc(100dvh - 42px - var(--list) - 204px - 62px); }
 
 /* SoundCloud does the streaming from in here. It only steps forward if a browser demands a tap on it. */
 #cloud { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0.01; pointer-events: none; }
@@ -161,31 +165,47 @@ input[type='range']:disabled { cursor: default; opacity: 0.5; }
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   #panel { border-left: 0; border-top: 1px solid var(--line); }
   #panel > header { height: 34px; padding: 0 12px; }
-  #cover, .pick h2, .vol, #songs a { display: none; }
+  #cover, .vol { display: none; }
   .keys button:disabled { display: none; } /* one record: nothing to skip to */
   #panel > header { gap: 11px; }
   .state { font-size: 11px; }
   #status { display: none; } /* the dot says it */
   #fps { min-width: 0; }
   #from { display: block; }
-  #desk, .video #desk { order: 1; flex: none; height: clamp(108px, 19dvh, 190px); border-top: 0; }
-  .video #desk { height: 200px; }
-  #lines { padding-top: 4px; }
-  .pick { order: 2; min-height: 0; padding: 0; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); }
-  .pick:has(li:only-child) { display: none; } /* one record: nothing to pick between */
-  #songs { display: flex; }
-  #songs li { flex: none; max-width: 78vw; border-left: 0; border-bottom: 2px solid transparent; }
-  #songs li:has([aria-current='true']) { border-bottom-color: var(--edge); }
-  #songs button { grid-template-columns: auto minmax(0, auto) minmax(0, auto); gap: 1ch; min-height: 44px; padding: 0 14px; align-items: center; }
+  #desk, .video #desk { order: 1; flex: none; position: relative; height: clamp(108px, 19dvh, 190px); border-top: 0; }
+  /* YouTube's picture is a slim black TV standing on the amp. 200 by 200 is the least YouTube allows. */
+  #tube {
+    position: fixed;
+    left: var(--tv-x, 90px);
+    top: var(--tv-y, 12px);
+    z-index: 3;
+    border: 1px solid var(--tv-edge);
+    border-radius: 7px;
+    background: #000;
+    box-shadow: 0 14px 22px -8px #000d;
+    animation: switch-on 0.5s ease-out;
+  }
+  #tube iframe { border-radius: 6px; background: #000; }
+  #tube::after { /* two little feet */
+    content: '';
+    position: absolute;
+    left: 26px;
+    right: 26px;
+    bottom: -6px;
+    height: 5px;
+    background: linear-gradient(90deg, var(--tv-edge) 18px, transparent 18px calc(100% - 18px), var(--tv-edge) calc(100% - 18px));
+  }
+  .pick { display: none; } /* previous and next, or a tap on the shelf, will do */
   #cloud { order: 3; }
   #panel > footer { order: 4; padding: 6px 14px max(6px, env(safe-area-inset-bottom)) 10px; }
 }
+@keyframes switch-on { from { opacity: 0; transform: translateY(-6px); } }
 @media (max-width: 360px) { #fps { display: none; } }
 /* phones on their side: same thing, side by side */
 @media (max-height: 480px) and (min-aspect-ratio: 1 / 1) {
   body { grid-template-columns: minmax(0, 1fr) minmax(280px, 38vw); grid-template-rows: none; }
   #panel { border-top: 0; border-left: 1px solid var(--line); }
   #desk { flex: 1 1 0; height: auto; }
-  .video #desk { flex: 1 0 200px; }
+  .video #desk { flex: 1 1 0; height: auto; }
 }
-@media (prefers-reduced-motion: reduce) { #scene { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #scene { transition: none; } #tube { animation: none; } }

@@ -35,6 +35,7 @@ export class Cloud {
     this.want = false;
     this.volume = 100;
     this.length = 0;
+    this.end = Infinity; // where the music stops, if the upload runs on in silence
     this.at = { time: 0, stamp: 0, hold: 0 };
   }
 
@@ -77,24 +78,29 @@ export class Cloud {
     w.bind(E.PAUSE, () => !this.want && !this.over && this.set('paused'));
     w.bind(E.PLAY_PROGRESS, ({ currentPosition }) => {
       if (this.loaded !== this.link || this.over || currentPosition <= 0) return;
-      if (performance.now() > this.at.hold) this.tick(currentPosition / 1000);
+      if (performance.now() > this.at.hold) {
+        this.tick(currentPosition / 1000);
+        if (currentPosition / 1000 >= this.end) return this.finish();
+      }
       // It says PLAY before there is any sound. Believe it once the needle moves.
       if (this.want && this.state !== 'playing') {
         this.show(false);
         this.set('playing');
       }
     });
-    w.bind(E.FINISH, () => {
-      this.over = true;
-      this.want = false;
-      w.pause();
-      this.set('ended');
-    });
+    w.bind(E.FINISH, () => this.finish());
     w.bind(E.ERROR, () => {
       this.want = false;
       this.set('trouble');
       this.on.trouble('SoundCloud could not play it.');
     });
+  }
+
+  finish() {
+    this.over = true;
+    this.want = false;
+    this.widget.pause();
+    this.set('ended');
   }
 
   load() {
@@ -113,7 +119,7 @@ export class Cloud {
 
   arrived() {
     const link = this.link;
-    this.widget.getDuration((ms) => (this.length = ms / 1000));
+    this.widget.getDuration((ms) => (this.length = Math.min(ms / 1000, this.end)));
     this.widget.getCurrentSound((s) => {
       if (!s) {
         this.set('trouble');
@@ -126,8 +132,9 @@ export class Cloud {
   }
 
   // Put a song on. Starts it too, if asked.
-  put({ link }, play) {
+  put({ link, end }, play) {
     this.link = link;
+    this.end = end ?? Infinity;
     this.want = play;
     this.over = false;
     this.tick(0, 900);

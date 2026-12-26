@@ -6,7 +6,7 @@ export { kick };
 
 const TAU = Math.PI * 2;
 export const LAND = 1.2;                // the needle finds the groove
-export const TURN = 9.45;               // one slow turn, 20 beats
+export const TURN = 10.25;              // one slow turn, 20 beats
 export const ROUND = 34;                // seconds to read this page
 
 
@@ -39,16 +39,19 @@ export const INKS = [
 
 // It goes in with the drums. When they go quiet it climbs out,
 // and it waits, and it comes back in with them.
-export function drops(song) {
-  const first = song.drums || song.kick + 240 / song.bpm;
-  return [first, ...song.rests.map(([, back]) => back)];
+// Pause the song and it is gone. Press play, and it drops again on the beat.
+export function drops(song, resumed = null) {
+  const beat = 60 / song.bpm;
+  let first = song.drums || song.kick + 4 * beat;
+  if (resumed !== null && resumed > first - 1) first = song.kick + Math.ceil((resumed + 0.9 - song.kick) / beat) * beat;
+  return [first, ...song.rests.map(([, back]) => back).filter((at) => at > first + 1)];
 }
 
 
 // How high the ball is. Falls hard, goes under, bobs up, floats.
 const FLOAT = 0.062;
-export function height(song, seconds, bye) {
-  const times = drops(song);
+export function height(song, seconds, bye, resumed) {
+  const times = drops(song, resumed);
   const last = times.findLast((at) => seconds >= at);
   const next = times.find((at) => seconds < at);
   let high = 2.4;
@@ -62,7 +65,7 @@ export function height(song, seconds, bye) {
     const t = next - seconds;
     const climb = last === undefined ? 2.4 : 0.62 * ease(3.4, 0.9, t);
     const falling = BALL + 3.4 * t + 4 * t * t;
-    high = Math.min(Math.max(high, climb), falling);
+    high = Math.min(t < 3.4 ? Math.max(high, climb) : high, falling);
   }
   return high + 2.4 * ease(0.3, 1.9, bye) ** 2;
 }

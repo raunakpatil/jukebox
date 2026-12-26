@@ -14,12 +14,25 @@
     "title": "Let It Happen",
     "artist": "Tame Impala",
     "scene": "let_it_happen",
-    "youtube": "https://www.youtube.com/watch?v=-ed6UeDp1ek",
-    "bpm": 125,
-    "kick": 0.463,
-    "drums": 4.783,
-    "rests": [[104.2, 121.903], [279.4, 306.223]],
-    "shift": 0,
+    "soundcloud": "https://soundcloud.com/reenzo_m/let-it-happen",
+    "bpm": 117.092,
+    "kick": 0.105,
+    "drums": 4.204,
+    "rests": [[45.198, 47.248], [104.127, 104.639], [153.32, 153.831]],
+    "uploader": "Renzo Mongrut",
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/a8/2e/b4/a82eb490-f30a-a321-461a-0383c88fec95/15UMGIM23316.rgb.jpg/600x600bb.jpg"
+  },
+  {
+    "title": "Veridis Quo",
+    "artist": "Daft Punk x The Weeknd",
+    "scene": "liquid_chrome",
+    "soundcloud": "https://soundcloud.com/riccardo-coppolino/daft-punk-veridis-quo-x-your-eyes-the-weekndnormal-speed-no-reverb9",
+    "bpm": 95.217,
+    "kick": 0.344,
+    "drums": 50.755,
+    "rests": [[91.08, 101.165], [141.495, 171.74], [212.07, 232.235], [302.81, 322.975], [363.3, 380]],
+    "end": 369.2,
+    "uploader": "The2005channel",
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg/600x600bb.jpg"
   }
 ]

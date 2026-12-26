@@ -9,6 +9,7 @@ const CHARS = 'abcdefghijkmnopqrstuvwxyz0123456789{}[]()<>?=+*/%$#@&|;:!~^7253';
 const ROOM_WORDS = {
   night_drive: ['slow', 'night', 'drive', 'rain', 'signal', 'late', 'road', 'neon', 'glow', 'home', 'call', 'red'],
   let_it_happen: ['around', 'loop', 'current', 'drift', 'flow', 'slow', 'low', 'hum', 'again', 'round', 'tide', 'wave'],
+  liquid_chrome: ['chrome', 'liquid', 'mirror', 'melt', 'disco', 'light', 'very', 'slow', 'around', 'again', 'loop', 'glow'],
 };
 const WORD_ROWS = 24;
 const WORD_MAX = 11;
@@ -75,8 +76,10 @@ export const TEXT = /* glsl */ `
 precision highp float;
 uniform sampler2D uAtlas, uWords;
 uniform float uTime, uRoom, uBeat, uKick, uDip, uFidget;
-uniform vec3 uMoon, uDim, uDay, uLampLight, uAmpLight, uNeon;
+uniform vec3 uMoon, uDim, uDay, uDay2, uLampLight, uAmpLight, uNeon, uKey;
 uniform float uLampReach;
+uniform highp sampler2D uShade;
+uniform mat4 uShadeM;
 
 float sq(float x) { return x * x; }
 float hash(vec2 p) {
@@ -112,17 +115,41 @@ vec2 text(vec2 p, vec2 dx, vec2 dy, float seed, float wordy) {
   return vec2(glyph(loose(r), f, dx, dy) * bright * step(.08, hash(c + seed * 5.)), 0.);
 }
 
+// Is anything between here and the light? 1 is clear, 0 is shadow, soft at the edges.
+float shade(vec3 P, vec3 N) {
+  vec3 s = (uShadeM * vec4(P + N * .014, 1.)).xyz;
+  if (min(min(s.x, s.y), s.z) < 0. || max(max(s.x, s.y), s.z) > 1.) return 1.;
+  float a = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), clear = 0.;
+  for (int i = 0; i < 9; i++) {
+    float r = sqrt((float(i) + .5) / 9.) * .0075;
+    clear += step(s.z - .0016, textureLod(uShade, s.xy + r * vec2(cos(a), sin(a)), 0.).r);
+    a += 2.3999632;
+  }
+  return clear / 9.;
+}
+
 // Dusk, a lamp, and the glow of the valves. Each record brings its own colours.
 vec3 light(vec3 P, vec3 N) {
-  vec3 c = mix(uDim, uDay, uRoom) * (.72 + .28 * N.y);
+  float key = max(dot(N, uKey), 0.);
+  float clear = key > .02 ? shade(P, N) : 0.;
+  vec3 day = mix(uDay, uDay2, smoothstep(-.75, .85, P.x));
+  vec3 c = mix(uDim, day, uRoom) * (.40 + .10 * N.y + .30 * max(N.z, 0.) + 1.02 * key * clear);
   vec3 m = uMoon - P;
   float md = dot(m, m);
   float facing = .25 + .75 * max(dot(N, m) / sqrt(md), 0.);
-  c += uLampLight / (1. + uLampReach * md) * facing * mix(.75, 1., uRoom);
+  c += uLampLight / (1. + uLampReach * md) * facing * mix(.75, 1., uRoom) * mix(.42, 1.12, clear);
   vec3 a = vec3(-.35, .28, -1.12) - P;
   float ad = dot(a, a);
-  c += uAmpLight * (.4 + .6 * max(dot(N, a) / sqrt(ad), 0.)) / (1. + 10. * ad) * (.55 + .45 * uBeat) * mix(.45, 1., uRoom);
-  return c * mix(1., .3, smoothstep(1.5, 4.2, length(P.xz * vec2(1., .5))));
+  c += uAmpLight * (.4 + .6 * max(dot(N, a) / sqrt(ad), 0.)) / (1. + 7. * ad) * (.55 + .45 * uBeat) * mix(.45, 1., uRoom);
+  return c * mix(1., .34, smoothstep(2.5, 6., length(P.xz * vec2(1., .5))));
+}
+
+// Where a polished surface throws the lamp and the meters back at you.
+vec3 gleam(vec3 P, vec3 N) {
+  vec3 r = reflect(normalize(P - cameraPosition), N);
+  vec3 c = uLampLight * pow(max(dot(r, normalize(uMoon - P)), 0.), 26.) * 1.5;
+  c += uNeon * pow(max(dot(r, normalize(vec3(-.17, .05, -1.3) - P)), 0.), 30.) * .34 * (.7 + .5 * uBeat);
+  return c * mix(.6, 1., uRoom);
 }
 `;
 
@@ -160,7 +187,13 @@ export const ROOM_FRAG = /* glsl */ `
 ${TEXT}
 uniform vec3 uTint, uGlow;
 uniform vec2 uCell;
-uniform float uSeed, uWordy, uSideways, uBase, uRainbow;
+uniform float uSeed, uWordy, uSideways, uBase, uRainbow, uGloss;
+#ifdef DESK
+uniform vec4 uFoot[10];
+#endif
+#ifdef EQ
+uniform float uBars[48], uEq;
+#endif
 varying vec3 vP, vN, vW, vWN;
 varying float vTint;
 void main() {
@@ -176,6 +209,46 @@ void main() {
   float pickOne = fract(vTint * 37.7);
   vec3 hue = pickOne < .24 ? vec3(1.9, .62, 1.05) : pickOne < .44 ? vec3(1.05, .72, 1.75) : pickOne < .60 ? vec3(2.25, 1.05, .42) : pickOne < .74 ? vec3(2.1, .55, .55) : pickOne < .87 ? vec3(.62, .78, 1.45) : vec3(1.7, 1.55, 1.25);
   vec3 col = light(vW, normalize(vWN)) * uTint * mix(vec3(1.), hue, uRainbow) * (.35 + .65 * vTint) * ink;
+  #ifdef EQ
+  if (uEq > .01 && vWN.z > .5) {
+    // the records play along: a column of lit blocks for every few spines
+    float at = (vW.x + .66) / .1, c = floor(at), y = (vW.y - .632) / .0605, row = floor(y), f = fract(y);
+    float on = step(row + .5, uBars[int(clamp(c, 0., 47.))]) * step(0., y) * uEq;
+    vec3 hue = clamp(abs(mod(fract(c * .047 - uTime * .035) * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.);
+    vec3 block = mix(vec3(.55), hue, .80) * (.46 + .92 * t.x + .2 * t.x * t.y) * (.72 + .28 * min(vTint, 1.2)) * (.86 + .22 * uBeat);
+    col = mix(col, block, on * smoothstep(.02, .09, f) * smoothstep(1., .90, f));
+  }
+  #endif
+  if (uGloss > 0.) col += gleam(vW, normalize(vWN)) * uGloss * (.35 + .9 * t.x);
+  #ifdef DESK
+  {
+    // boards, their grain, and the dark that gathers under things
+    float board = vW.z / .47 + 40.35, row = floor(board), across = fract(board);
+    float along_ = (vW.x + 7. * hash(vec2(row, 3.))) / 2.9, plank = floor(along_);
+    float w = fwidth(board) + .012, w2 = fwidth(along_) + .002;
+    float seam = 1. - smoothstep(0., w, min(across, 1. - across)) * smoothstep(0., w2, min(fract(along_), 1. - fract(along_)));
+    float grain = sin(vW.z * 120. + 4. * sin(vW.x * 1.7 + row * 2.) + 2. * sin(vW.x * 5.3 + plank));
+    col *= (.84 + .30 * hash(vec2(row, plank))) * (1. + .07 * grain) * (1. - .62 * seam);
+    float near = 1.;
+    for (int i = 0; i < 10; i++) {
+      vec2 d = max(abs(vW.xz - uFoot[i].xy) - uFoot[i].zw, 0.);
+      near *= 1. - .50 * exp(-length(d) * 13.);
+    }
+    col *= near * (1. - .5 * exp(-(vW.z + 2.25) * 3.5));
+  }
+  #endif
+  #ifdef WALL
+  {
+    // tall panels, darker into the corners
+    float panel = vW.x / .64 + 20.2, edge = min(fract(panel), 1. - fract(panel)) * .64;
+    float w = fwidth(vW.x) + .006;
+    col *= .90 + .20 * hash(vec2(floor(panel), 5.));
+    col *= 1. - .55 * (1. - smoothstep(.004, .004 + w, edge));
+    col += col * .5 * smoothstep(.004 + w, .010 + w, edge) * (1. - smoothstep(.012 + w, .020 + w, edge));
+    col *= 1. - .45 * exp(-(vW.y + .25) * 3.);
+    col *= 1. - .35 * exp(-abs(vW.y - .52) * 9.) * step(-.7, vW.x);
+  }
+  #endif
   col += uGlow * (.42 + .95 * t.x + .22 * uBeat);
   gl_FragColor = vec4(col * uDip, 1.);
 }`;

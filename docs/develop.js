@@ -28,7 +28,7 @@ export class Darkroom {
       void main() {
         vec3 c = texture2D(tex, q).rgb + texture2D(haze, q).rgb * .24;
         c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, .84);
-        c *= mix(1., .14, smoothstep(.6, 1.9, length((q - centre) / span * vec2(1., .8))));
+        c *= mix(1., .26, smoothstep(.72, 2.5, length((q - centre) / span * vec2(1., .8))));
         c += (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61., vec2(12.9898, 78.233))) * 43758.5453) - .5) * .02;
         gl_FragColor = vec4(c, 1.);
       }`,

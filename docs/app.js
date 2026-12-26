@@ -3,6 +3,7 @@ import { Sound, source, warmUp } from './sound.js';
 import { Sleeve } from './sleeve.js';
 import * as night from './night_drive.js';
 import * as tide from './let_it_happen.js';
+import * as chrome from './liquid_chrome.js';
 
 const $ = (s) => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -17,7 +18,7 @@ const el = {
 };
 
 // Which visuals go with which record.
-const acts = { night_drive: night, let_it_happen: tide };
+const acts = { night_drive: night, let_it_happen: tide, liquid_chrome: chrome };
 const act = () => acts[songs[current]?.scene] ?? night;
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -28,19 +29,36 @@ let current = 0;
 let scene = null;
 let hover = -1;
 
-// phase: parked → landing → on → goodnight → parked, or leaving → landing when the record is changed
-// s: seconds since the needle dropped. bye: seconds since the last note.
-const show = { phase: 'parked', cue: 0, away: 0, upNext: null, want: false, s: 0, bye: 0, time: 0, arm: 0, lift: 1, dip: 1, side: 0, slip: 0, vinyl: 0, coast: 0, dragging: false, hold: null };
+// phase: parked → landing → on → goodnight → parked
+// Changing the record or pausing goes through leaving: everything packs up and the arm goes home.
+// Paused is resting: a plain record, waiting. Playing again drops the needle and the picture starts over.
+// s: seconds since the needle dropped. bye: seconds since the last note. time: where the song is.
+// from: song time when the needle came down. resumed: the same, but only after a pause.
+const show = { phase: 'parked', cue: 0, away: 0, upNext: null, want: false, s: 0, bye: 0, time: 0, arm: 0, lift: 1, dip: 1, side: 0, from: 0, resumed: null, waitToPlay: false, heard: false, slip: 0, vinyl: 0, coast: 0, dragging: false, hold: null };
 
 const sleeve = new Sleeve($('#cover'), { calm });
 const sound = new Sound({ cloud: $('#cloud'), tube: $('#tube') }, {
   state(s) {
     if (s === 'playing') {
       say('');
+      show.heard = true;
       show.want = true;
-      if (show.phase === 'parked') show.phase = 'landing'; // someone pressed play on the player itself
+      // or someone pressed play on the player itself
+      if (show.phase === 'parked') show.phase = 'landing';
+      else if (show.phase === 'resting') lower(false);
+      else if (show.phase === 'leaving' && show.upNext === 'rest') show.upNext = 'again';
+      else if (show.phase === 'leaving' && show.upNext?.play === false) show.upNext.play = true;
     }
-    if (s === 'paused' && show.phase === 'on') show.want = false;
+    // Paused from anywhere, at any moment, even with the needle still in the air.
+    if (s === 'paused' && show.want && !show.waitToPlay) {
+      const changing = show.phase === 'leaving' && typeof show.upNext === 'object' && show.upNext;
+      if (show.phase === 'on' || show.phase === 'landing' || changing) {
+        show.want = false;
+        if (changing) changing.play = false;
+        else lift();
+        if (!show.heard) say('This browser wants one tap on the player itself first.');
+      }
+    }
     if (s === 'ended') {
       // One pick, one song. The city goes to bed and the jukebox waits.
       show.want = false;
@@ -80,7 +98,7 @@ function rewind() {
 }
 
 function park() {
-  Object.assign(show, { phase: 'parked', time: 0, side: 0, want: false, coast: (Math.PI * 2) / act().TURN });
+  Object.assign(show, { phase: 'parked', time: 0, side: 0, from: 0, resumed: null, want: false, coast: (Math.PI * 2) / act().TURN });
   rewind();
   if (sound.state === 'ended') put(songs[current], false); // back to the start, ready to go again
   refresh();
@@ -93,10 +111,21 @@ function leave(next) {
   show.away = 0;
 }
 
+// Pause: needle up, picture away, song kept where it was.
+function lift() {
+  if (show.phase !== 'on' && show.phase !== 'landing') return;
+  leave('rest');
+}
+
+// Play again: needle down, picture from the top.
+function lower(waitToPlay = true) {
+  Object.assign(show, { phase: 'landing', cue: 0, away: 0, upNext: null, waitToPlay });
+}
+
 function putOn(index, play) {
   current = index;
   const song = songs[index];
-  Object.assign(show, { phase: play ? 'landing' : 'parked', cue: 0, away: 0, upNext: null, time: 0, side: 0, want: play });
+  Object.assign(show, { phase: play ? 'landing' : 'parked', cue: 0, away: 0, upNext: null, time: 0, side: 0, from: 0, resumed: null, waitToPlay: false, want: play });
   rewind();
   showCode(song.scene);
   scene?.putOn(song, index);
@@ -121,8 +150,9 @@ function change(index, play) {
   if (!songs[index]) return;
   say('');
   // Ask for the sound straight away, while the browser still counts this as your click.
+  show.heard = false;
   put(songs[index], play);
-  if (show.phase === 'parked') putOn(index, play);
+  if (show.phase === 'parked' || show.phase === 'resting') putOn(index, play);
   else leave({ index, play });
   show.want = play;
   markCurrent(index);
@@ -133,8 +163,12 @@ function toggle() {
   if (!songs.length) return;
   if (show.phase === 'parked' || show.phase === 'goodnight') return change(current, true);
   show.want = !show.want;
-  if (show.want) sound.play();
-  else sound.pause();
+  if (!show.want) {
+    lift();
+    sound.pause();
+  } else if (show.phase === 'resting') lower();
+  else if (show.phase === 'leaving' && show.upNext === 'rest') show.upNext = 'again'; // changed your mind: finish packing up, then start over
+  else sound.play();
   refresh();
 }
 
@@ -151,9 +185,11 @@ function seekTo(seconds) {
 }
 
 function refresh() {
+  // YouTube's picture is only out while its song is on: always in view when it plays, gone when it does not.
+  $('#panel').classList.toggle('tv', show.want);
   const parked = show.phase === 'parked';
   const running = show.want && !parked;
-  const waiting = running && sound.state !== 'playing';
+  const waiting = running && sound.state !== 'playing' && !show.waitToPlay && show.upNext !== 'again';
   el.status.textContent = parked ? 'ready' : show.phase === 'goodnight' ? 'good night' : waiting ? 'loading' : running ? 'running' : 'paused';
   el.status.parentElement.dataset.on = running && !waiting;
   el.toggle.dataset.playing = running;
@@ -163,11 +199,14 @@ function refresh() {
 
 function markCurrent(index) {
   $('#panel').classList.toggle('video', Boolean(songs[index].video)); // room for YouTube's player
+  document.body.dataset.scene = songs[index].scene;
   el.songs.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-current', i === index));
   el.songs.children[index]?.scrollIntoView({ block: 'nearest' });
+  placeTv();
 }
 
 function listSongs() {
+  $('#panel').style.setProperty('--list', `${47 + 34 * Math.min(songs.length, 6)}px`); // room for every record, up to six
   el.songs.replaceChildren(
     ...songs.map((song, i) => {
       const li = document.createElement('li');
@@ -299,7 +338,7 @@ let lit = null;
 function scrollCode(s) {
   if (!lineCount) return;
   // Once through per round trip, joining up seamlessly with its own second copy.
-  let at = (s * lineCount) / act().ROUND;
+  let at = (Math.max(0, s) * lineCount) / act().ROUND;
   if (at >= lineCount + 2) at = 2 + ((at - 2) % lineCount);
   const top = Math.max(0, at - 2);
   el.lines.style.transform = `translateY(${-top * LINE}px)`;
@@ -313,7 +352,8 @@ function scrollCode(s) {
 
 // ------------------------------------------------------------------ every frame
 
-const speed = { frames: 0, since: performance.now(), slow: 0, ratio: Math.min(devicePixelRatio || 1, 2) };
+const SHARP = Math.min(devicePixelRatio || 1, 2);
+const speed = { frames: 0, since: performance.now(), slow: 0, good: 0, drops: 0, wait: 0, ratio: SHARP };
 let last = performance.now();
 let lastSecond = -1;
 
@@ -326,16 +366,34 @@ function frame(stamp) {
   const playing = sound.state === 'playing' && show.want;
   const duration = sound.duration() || 240;
 
-  if (show.phase === 'parked') {
+  if (show.phase === 'parked' || show.phase === 'resting') {
+    // If there is music, there is a needle on the record. No exceptions.
+    if (sound.state === 'playing' && !show.waitToPlay) {
+      show.want = true;
+      if (show.phase === 'parked') Object.assign(show, { phase: 'landing', cue: 0 });
+      else lower(false);
+      refresh();
+    }
+    if (show.phase === 'resting') {
+      show.time = sound.time() - song.shift; // you can still move the slider
+      show.side = clamp(show.time / duration);
+    }
     show.slip += show.coast * dt; // the platter runs down
     show.coast *= Math.exp(-dt * 1.6);
   } else if (show.phase === 'landing') {
     show.cue += dt * 1.25;
     show.s = Math.min(show.cue, LAND);
     if (show.cue > LAND && show.want) show.slip += (dt * Math.PI * 2) / act().TURN; // keep turning while the song loads
+    if (show.waitToPlay && show.cue >= LAND * 0.8) {
+      show.waitToPlay = false;
+      show.heard = false;
+      sound.play(); // the sound comes with the needle
+    }
     if (show.cue >= LAND && playing) {
       show.phase = 'on';
-      show.time = Math.min(sound.time() - song.shift, 3);
+      if (show.resumed === null) show.time = Math.min(sound.time() - song.shift, 3);
+      else show.resumed = show.time = sound.time() - song.shift;
+      show.from = show.time;
     } else if (show.cue > 7 && !playing && show.want && el.note.hidden && sound.ready) {
       say(song.video ? 'No sound yet? It may be an ad, or it may need a tap on the video.' : 'No sound yet? Press play on the SoundCloud player here, just this once.');
       sound.show(true);
@@ -345,13 +403,17 @@ function frame(stamp) {
     if (Math.abs(target - show.time) > 2.5) {
       // A jump: dim, move, and come back up.
       show.dip = Math.max(0, show.dip - dt * 6);
-      if (show.dip === 0) show.time = target;
+      if (show.dip === 0) {
+        show.from += target - show.time; // the picture carries on where it was
+        show.time = target;
+        show.resumed = null;
+      }
     } else {
       show.dip = Math.min(1, show.dip + dt * 3);
       if (playing) show.time += dt;
       show.time += (target - show.time) * Math.min(1, dt * 3);
     }
-    show.s = show.time + LAND;
+    show.s = show.time - show.from + LAND;
     show.side = clamp(show.time / duration);
   } else if (show.phase === 'goodnight') {
     show.s += dt;
@@ -366,7 +428,13 @@ function frame(stamp) {
     if (show.away >= 1) {
       const next = show.upNext;
       show.away = 0;
-      if (next) putOn(next.index, next.play);
+      if (next === 'rest' || next === 'again') {
+        Object.assign(show, { phase: 'resting', upNext: null, resumed: Infinity, coast: (Math.PI * 2) / act().TURN });
+        rewind();
+        scene?.settle();
+        if (next === 'again') lower();
+        refresh();
+      } else if (next) putOn(next.index, next.play);
       else park();
     }
   }
@@ -385,7 +453,7 @@ function frame(stamp) {
   show.vinyl = act().spin(show.s) + show.slip;
   if (song) scene?.draw({
     dt, now: stamp / 1000, s: show.s, bye: show.bye, arm: over, lift: show.lift, side: show.side, away: show.away,
-    vinylTurn: show.vinyl, kick, level: playing ? 0.36 + 0.6 * hit : 0, dip: show.dip, playing, hover, song, time: show.time,
+    vinylTurn: show.vinyl, kick, level: playing ? 0.36 + 0.6 * hit : 0, dip: show.dip, playing, hover, song, time: show.time, resumed: show.resumed,
     moving: (show.phase === 'on' && playing) || show.phase === 'goodnight' || show.phase === 'leaving',
   });
   sleeve.frame(stamp, kick, playing);
@@ -411,7 +479,15 @@ function frame(stamp) {
     speed.slow = document.visibilityState === 'visible' && fps < 38 && stamp - speed.since < 1500 ? speed.slow + 1 : 0;
     if (speed.slow >= 3 && speed.ratio > 0.8) {
       speed.ratio = Math.max(0.8, speed.ratio * 0.78);
-      speed.slow = 0;
+      speed.slow = speed.good = 0;
+      speed.wait = stamp + 12000 * 2 ** Math.min(speed.drops++, 4); // each stumble makes it more careful
+      fit();
+    }
+    // and take the sharpness back once the machine has room again
+    speed.good = fps > 55 ? speed.good + 1 : 0;
+    if (speed.good >= 6 && speed.ratio < SHARP && stamp > speed.wait) {
+      speed.ratio = Math.min(SHARP, speed.ratio / 0.78);
+      speed.good = 0;
       fit();
     }
     speed.frames = 0;
@@ -419,8 +495,23 @@ function frame(stamp) {
   }
 }
 
+// On phones YouTube's picture is a little TV standing on the amp, where the small box is.
+const TV = { wide: 202, tall: 207 }; // the smallest YouTube allows, plus a hairline edge and feet
+const phone = matchMedia('(max-width: 820px), (max-height: 480px)');
+function placeTv() {
+  const b = stage.getBoundingClientRect();
+  const [x, y] = scene ? scene.spot(-0.12, 0.18, -1.46) : [0.5, 0.45];
+  const left = clamp(b.left + x * b.width - TV.wide / 2, b.left + 4, b.right - TV.wide - 4);
+  const top = Math.max(b.top + 4, b.top + y * b.height - TV.tall);
+  document.body.style.setProperty('--tv-x', `${Math.round(left)}px`);
+  document.body.style.setProperty('--tv-y', `${Math.round(top)}px`);
+  // whatever stands on the record keeps its head below the TV
+  if (scene) scene.fit = phone.matches && $('#panel').classList.contains('video') ? clamp((scene.roomBelow((top - b.top + TV.tall) / b.height)) / 1.22, 0.45, 1) : 1;
+}
+
 function fit() {
   if (scene) scene.resize(Math.max(1, stage.clientWidth), Math.max(1, stage.clientHeight), speed.ratio);
+  placeTv();
 }
 
 // ------------------------------------------------------------------ switch it on

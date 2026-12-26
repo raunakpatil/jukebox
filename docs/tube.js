@@ -64,7 +64,10 @@ export class Tube {
         },
         onStateChange: ({ data }) => {
           const now = { 0: 'ended', 1: 'playing', 2: 'paused', 5: 'cued' }[data] ?? 'waiting';
-          if (now === 'playing') this.want = true;
+          if (now === 'playing') {
+            this.want = true;
+            this.player.unloadModule?.('captions'); // no captions over the picture
+          }
           this.look(true);
           this.set(now);
         },

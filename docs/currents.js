@@ -263,7 +263,7 @@ export class Currents {
   }
 
   // show: 0 this record is put away, 1 it is on the turntable
-  step({ dt, s, bye, time, song, away, show, moving, turn }) {
+  step({ dt, bye, time, song, away, show, moving, turn, resumed }) {
     const u = this.look.uniforms;
     const on = show > 0.002;
     this.disc.visible = on;
@@ -272,7 +272,7 @@ export class Currents {
     u.uShow.value = show;
     u.uTurn2.value = turn;
 
-    const high = tide.height(song, time, bye) + 2.4 * away * away;
+    const high = tide.height(song, time, bye, resumed) + 2.4 * away * away;
     const wet = tide.wet(high);
     u.uHigh.value = high;
     u.uWet.value = wet;
@@ -322,7 +322,7 @@ export class Currents {
 
     // rings
     const beat = 60 / song.bpm;
-    const times = tide.drops(song);
+    const times = tide.drops(song, resumed);
     const last = times.findLast((at) => time >= at);
     const beats = Math.floor((time - song.kick) / beat);
     const quiet = song.rests.some(([a, b]) => time > a && time < b);
