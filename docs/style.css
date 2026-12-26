@@ -43,26 +43,6 @@ svg { display: block; fill: currentColor; }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s ease-out; }
 .lit #scene { opacity: 1; }
 .flat #scene { display: none; }
-#start {
-  position: absolute;
-  left: 50%;
-  bottom: max(28px, 5%);
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: calc(100% - 32px);
-  padding: 13px 22px 13px 17px;
-  border-radius: 6px;
-  background: var(--pink);
-  color: #16030d;
-  font-weight: 700;
-  font-size: 15px;
-}
-#start span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#start svg { width: 20px; flex: none; }
-#start:hover { background: #ff5cb1; }
-#start:active { transform: translateX(-50%) translateY(1px); }
 #tip {
   position: absolute;
   transform: translate(-50%, calc(-100% - 14px));
@@ -122,7 +102,12 @@ svg { display: block; fill: currentColor; }
 #songs .a { color: var(--dim); }
 #songs [aria-current='true'] .n { color: var(--dim); }
 
-#code { flex: 1 1 0; min-height: 0; overflow: hidden; border-top: 1px solid var(--line); mask-image: linear-gradient(#000 45%, transparent 96%); font-size: 12px; }
+#desk { flex: 1 1 0; min-height: 0; display: flex; border-top: 1px solid var(--line); }
+#tube { display: none; flex: none; width: 200px; height: 200px; background: #000; border-right: 1px solid var(--line); box-sizing: content-box; }
+#tube iframe { display: block; width: 200px; height: 200px; border: 0; }
+.video #tube { display: block; }
+.video #desk { flex: 1 0 200px; }
+#code { flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; mask-image: linear-gradient(#000 45%, transparent 96%); font-size: 12px; }
 #lines { padding-top: 6px; will-change: transform; }
 #lines div { height: 21px; padding-left: 5px; border-left: 3px solid transparent; white-space: pre; overflow: hidden; }
 #lines .at { background: var(--at); border-left-color: var(--edge); }
@@ -136,6 +121,9 @@ svg { display: block; fill: currentColor; }
 
 /* the sleeve, typed */
 #cover { flex: none; display: block; width: 100%; height: auto; aspect-ratio: 1; max-height: calc(100dvh - 310px); border-top: 1px solid var(--line); background: #0b0718; }
+
+/* a shorter sleeve while YouTube's player is out */
+.video #cover { max-height: calc(100dvh - 422px); }
 
 /* SoundCloud does the streaming from in here. It only steps forward if a browser demands a tap on it. */
 #cloud { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0.01; pointer-events: none; }
@@ -180,7 +168,8 @@ input[type='range']:disabled { cursor: default; opacity: 0.5; }
   #status { display: none; } /* the dot says it */
   #fps { min-width: 0; }
   #from { display: block; }
-  #code { order: 1; flex: none; height: clamp(108px, 19dvh, 190px); border-top: 0; }
+  #desk, .video #desk { order: 1; flex: none; height: clamp(108px, 19dvh, 190px); border-top: 0; }
+  .video #desk { height: 200px; }
   #lines { padding-top: 4px; }
   .pick { order: 2; min-height: 0; padding: 0; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); }
   .pick:has(li:only-child) { display: none; } /* one record: nothing to pick between */
@@ -190,13 +179,13 @@ input[type='range']:disabled { cursor: default; opacity: 0.5; }
   #songs button { grid-template-columns: auto minmax(0, auto) minmax(0, auto); gap: 1ch; min-height: 44px; padding: 0 14px; align-items: center; }
   #cloud { order: 3; }
   #panel > footer { order: 4; padding: 6px 14px max(6px, env(safe-area-inset-bottom)) 10px; }
-  #start { bottom: 18px; }
 }
 @media (max-width: 360px) { #fps { display: none; } }
 /* phones on their side: same thing, side by side */
 @media (max-height: 480px) and (min-aspect-ratio: 1 / 1) {
   body { grid-template-columns: minmax(0, 1fr) minmax(280px, 38vw); grid-template-rows: none; }
   #panel { border-top: 0; border-left: 1px solid var(--line); }
-  #code { flex: 1 1 0; height: auto; }
+  #desk { flex: 1 1 0; height: auto; }
+  .video #desk { flex: 1 0 200px; }
 }
 @media (prefers-reduced-motion: reduce) { #scene { transition: none; } }

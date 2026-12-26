@@ -6,7 +6,10 @@ const CELL_H = 84;
 const COLS = 16;
 const ROWS = 8;
 const CHARS = 'abcdefghijkmnopqrstuvwxyz0123456789{}[]()<>?=+*/%$#@&|;:!~^7253';
-const ROAD_WORDS = ['slow', 'night', 'drive', 'rain', 'signal', 'late', 'road', 'neon', 'glow', 'home', 'call', 'red'];
+const ROOM_WORDS = {
+  night_drive: ['slow', 'night', 'drive', 'rain', 'signal', 'late', 'road', 'neon', 'glow', 'home', 'call', 'red'],
+  let_it_happen: ['around', 'loop', 'current', 'drift', 'flow', 'slow', 'low', 'hum', 'again', 'round', 'tide', 'wave'],
+};
 const WORD_ROWS = 24;
 const WORD_MAX = 11;
 
@@ -45,12 +48,12 @@ export function makeWords() {
   for (let i = 0; i < 64; i++) data[31 * 64 + i] = CHARS.charCodeAt(i % CHARS.length);
   const t = new THREE.DataTexture(data, 64, 32, THREE.RedFormat, THREE.UnsignedByteType);
   t.unpackAlignment = 1;
-  setWords(t, []);
+  setWords(t, [], 'night_drive');
   return t;
 }
 
 // The playing song's title and artist join the words on the walls.
-export function setWords(texture, extra) {
+export function setWords(texture, extra, room) {
   const own = extra
     .join(' ')
     .toLowerCase()
@@ -58,7 +61,7 @@ export function setWords(texture, extra) {
     .replace(/[^\x20-\x7e]/g, '')
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length > 2 && w.length <= WORD_MAX && w !== 'the' && w !== 'and');
-  const words = [...own, ...ROAD_WORDS].slice(0, WORD_ROWS);
+  const words = [...own, ...ROOM_WORDS[room]].slice(0, WORD_ROWS);
   const data = texture.image.data;
   for (let r = 0; r < WORD_ROWS; r++) {
     const w = words[r % words.length];
@@ -72,7 +75,8 @@ export const TEXT = /* glsl */ `
 precision highp float;
 uniform sampler2D uAtlas, uWords;
 uniform float uTime, uRoom, uBeat, uKick, uDip, uFidget;
-uniform vec3 uMoon;
+uniform vec3 uMoon, uDim, uDay, uLampLight, uAmpLight, uNeon;
+uniform float uLampReach;
 
 float sq(float x) { return x * x; }
 float hash(vec2 p) {
@@ -108,16 +112,16 @@ vec2 text(vec2 p, vec2 dx, vec2 dy, float seed, float wordy) {
   return vec2(glyph(loose(r), f, dx, dy) * bright * step(.08, hash(c + seed * 5.)), 0.);
 }
 
-// Purple dusk, a moon, and the pink of the valves.
+// Dusk, a lamp, and the glow of the valves. Each record brings its own colours.
 vec3 light(vec3 P, vec3 N) {
-  vec3 c = mix(vec3(.112, .092, .186), vec3(.225, .140, .355), uRoom) * (.72 + .28 * N.y);
+  vec3 c = mix(uDim, uDay, uRoom) * (.72 + .28 * N.y);
   vec3 m = uMoon - P;
   float md = dot(m, m);
   float facing = .25 + .75 * max(dot(N, m) / sqrt(md), 0.);
-  c += vec3(.44, .44, .66) / (1. + 9. * md) * facing * mix(.75, 1., uRoom);
+  c += uLampLight / (1. + uLampReach * md) * facing * mix(.75, 1., uRoom);
   vec3 a = vec3(-.35, .28, -1.12) - P;
   float ad = dot(a, a);
-  c += vec3(.62, .05, .34) * (.4 + .6 * max(dot(N, a) / sqrt(ad), 0.)) / (1. + 10. * ad) * (.55 + .45 * uBeat) * mix(.45, 1., uRoom);
+  c += uAmpLight * (.4 + .6 * max(dot(N, a) / sqrt(ad), 0.)) / (1. + 10. * ad) * (.55 + .45 * uBeat) * mix(.45, 1., uRoom);
   return c * mix(1., .3, smoothstep(1.5, 4.2, length(P.xz * vec2(1., .5))));
 }
 `;
@@ -156,7 +160,7 @@ export const ROOM_FRAG = /* glsl */ `
 ${TEXT}
 uniform vec3 uTint, uGlow;
 uniform vec2 uCell;
-uniform float uSeed, uWordy, uSideways, uBase;
+uniform float uSeed, uWordy, uSideways, uBase, uRainbow;
 varying vec3 vP, vN, vW, vWN;
 varying float vTint;
 void main() {
@@ -169,7 +173,9 @@ void main() {
   if (uSideways > .5) { q = vec2(-q.y, q.x); qx = vec2(-qx.y, qx.x); qy = vec2(-qy.y, qy.x); }
   vec2 t = text(q / uCell + 100., qx / uCell, qy / uCell, uSeed + face * 11. + floor(vTint * 53.), uWordy);
   float ink = uBase + (1.5 + .75 * t.y) * t.x;
-  vec3 col = light(vW, normalize(vWN)) * uTint * (.35 + .65 * vTint) * ink;
+  float pickOne = fract(vTint * 37.7);
+  vec3 hue = pickOne < .24 ? vec3(1.9, .62, 1.05) : pickOne < .44 ? vec3(1.05, .72, 1.75) : pickOne < .60 ? vec3(2.25, 1.05, .42) : pickOne < .74 ? vec3(2.1, .55, .55) : pickOne < .87 ? vec3(.62, .78, 1.45) : vec3(1.7, 1.55, 1.25);
+  vec3 col = light(vW, normalize(vWN)) * uTint * mix(vec3(1.), hue, uRainbow) * (.35 + .65 * vTint) * ink;
   col += uGlow * (.42 + .95 * t.x + .22 * uBeat);
   gl_FragColor = vec4(col * uDip, 1.);
 }`;

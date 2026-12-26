@@ -26,10 +26,6 @@
 <main id="stage">
   <h1 class="unseen">Night Drive Jukebox</h1>
   <canvas id="scene" aria-label="A turntable at night. While a song plays, the record turns into a small city and a car drives home through it."></canvas>
-  <button id="start" type="button" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
-    <span>Play</span>
-  </button>
   <div id="tip" hidden></div>
 </main>
 
@@ -46,7 +42,10 @@
     <ol id="songs"></ol>
   </section>
 
-  <div id="code" aria-hidden="true"><div id="lines"></div></div>
+  <div id="desk">
+    <div id="tube"></div>
+    <div id="code" aria-hidden="true"><div id="lines"></div></div>
+  </div>
 
   <canvas id="cover" role="img" aria-label="Cover art"></canvas>
 

@@ -1,7 +1,8 @@
 // The jukebox itself: picks a record, moves the arm, keeps the picture in time with the song.
-import { Cloud, soundLink } from './cloud.js';
+import { Sound, source, warmUp } from './sound.js';
 import { Sleeve } from './sleeve.js';
 import * as night from './night_drive.js';
+import * as tide from './let_it_happen.js';
 
 const $ = (s) => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -10,10 +11,14 @@ const stage = $('#stage');
 const { clamp, ease, LAND } = night;
 
 const el = {
-  start: $('#start'), startLabel: $('#start span'), note: $('#note'), tip: $('#tip'), songs: $('#songs'), code: $('#code'), lines: $('#lines'),
-  status: $('#status'), fps: $('#fps'), toggle: $('#toggle'), prev: $('#prev'), next: $('#next'),
+  note: $('#note'), tip: $('#tip'), songs: $('#songs'), code: $('#code'), lines: $('#lines'),
+  status: $('#status'), fps: $('#fps'), toggle: $('#toggle'), prev: $('#prev'), next: $('#next'), file: $('.file'),
   seek: $('#seek'), now: $('#now'), total: $('#total'), volume: $('#volume'), from: $('#from'),
 };
+
+// Which visuals go with which record.
+const acts = { night_drive: night, let_it_happen: tide };
+const act = () => acts[songs[current]?.scene] ?? night;
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -25,10 +30,10 @@ let hover = -1;
 
 // phase: parked → landing → on → goodnight → parked, or leaving → landing when the record is changed
 // s: seconds since the needle dropped. bye: seconds since the last note.
-const show = { phase: 'parked', cue: 0, away: 0, upNext: null, want: false, s: 0, bye: 0, time: 0, arm: 0, lift: 1, dip: 1, side: 0, slip: 0, coast: 0, dragging: false, hold: null };
+const show = { phase: 'parked', cue: 0, away: 0, upNext: null, want: false, s: 0, bye: 0, time: 0, arm: 0, lift: 1, dip: 1, side: 0, slip: 0, vinyl: 0, coast: 0, dragging: false, hold: null };
 
 const sleeve = new Sleeve($('#cover'), { calm });
-const sound = new Cloud($('#cloud'), {
+const sound = new Sound({ cloud: $('#cloud'), tube: $('#tube') }, {
   state(s) {
     if (s === 'playing') {
       say('');
@@ -44,11 +49,12 @@ const sound = new Cloud($('#cloud'), {
     }
     refresh();
   },
-  credit(uploader) {
-    const song = songs[current];
-    if (!song || uploader.toLowerCase() === (song.artist ?? '').toLowerCase()) return;
-    el.songs.children[current].querySelector('a').textContent = `${uploader} on SoundCloud`;
-    el.from.setAttribute('aria-label', `${song.title}, uploaded by ${uploader} on SoundCloud`);
+  credit(link, uploader) {
+    const i = songs.findIndex((song) => song.link === link);
+    if (i < 0 || uploader.toLowerCase() === (songs[i].artist ?? '').toLowerCase()) return;
+    songs[i].uploader = uploader;
+    el.songs.children[i].querySelector('a').textContent = `${uploader} on SoundCloud`;
+    if (i === current) el.from.setAttribute('aria-label', `${songs[i].title}, uploaded by ${uploader} on SoundCloud`);
   },
   trouble(message) {
     const failed = show.upNext?.index ?? current;
@@ -68,14 +74,15 @@ function say(message) {
 
 // Back to second zero without the record jumping under your eyes.
 function rewind() {
-  show.slip += night.spin(show.s) - night.spin(0);
   show.s = 0;
+  show.slip = show.vinyl - act().spin(0);
   show.bye = 0;
 }
 
 function park() {
-  Object.assign(show, { phase: 'parked', time: 0, side: 0, want: false, coast: (Math.PI * 2) / night.TURN });
+  Object.assign(show, { phase: 'parked', time: 0, side: 0, want: false, coast: (Math.PI * 2) / act().TURN });
   rewind();
+  if (sound.state === 'ended') put(songs[current], false); // back to the start, ready to go again
   refresh();
 }
 
@@ -91,14 +98,12 @@ function putOn(index, play) {
   const song = songs[index];
   Object.assign(show, { phase: play ? 'landing' : 'parked', cue: 0, away: 0, upNext: null, time: 0, side: 0, want: play });
   rewind();
-  if (scene) {
-    scene.current = index;
-    scene.buildCity(index + 1);
-    scene.setWords([song.title, song.artist ?? '']);
-  }
+  showCode(song.scene);
+  scene?.putOn(song, index);
   sleeve.show(song);
   el.from.href = song.link;
-  el.from.setAttribute('aria-label', `${song.title} on SoundCloud`);
+  el.from.textContent = song.from;
+  el.from.setAttribute('aria-label', `${song.title} on ${song.from}`);
   history.replaceState(null, '', index ? `#${slug(song.title)}` : location.pathname + location.search);
   document.title = `${song.title} · Night Drive Jukebox`;
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: song.title, artist: song.artist ?? '', artwork: song.cover ? [{ src: song.cover }] : [] });
@@ -106,7 +111,7 @@ function putOn(index, play) {
 }
 
 function put(song, play) {
-  Promise.resolve(sound.put(song.link, play)).catch((e) => {
+  Promise.resolve(sound.put(song, play)).catch((e) => {
     say(e.message);
     if (show.phase !== 'parked') leave(null);
   });
@@ -153,15 +158,11 @@ function refresh() {
   el.status.parentElement.dataset.on = running && !waiting;
   el.toggle.dataset.playing = running;
   el.toggle.setAttribute('aria-label', running ? 'Pause' : 'Play');
-  el.start.hidden = !parked;
-  const song = songs[current];
-  if (song) {
-    el.startLabel.textContent = `Play ${song.title}`;
-  }
   el.seek.disabled = !sound.duration();
 }
 
 function markCurrent(index) {
+  $('#panel').classList.toggle('video', Boolean(songs[index].video)); // room for YouTube's player
   el.songs.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-current', i === index));
   el.songs.children[index]?.scrollIntoView({ block: 'nearest' });
 }
@@ -185,15 +186,14 @@ function listSongs() {
       a.href = song.link;
       a.target = '_blank';
       a.rel = 'noopener';
-      a.textContent = 'SoundCloud';
-      a.setAttribute('aria-label', `${song.title} on SoundCloud`);
+      a.textContent = song.uploader ? `${song.uploader} on ${song.from}` : song.from;
+      a.setAttribute('aria-label', `${song.title} on ${song.from}`);
       li.append(b, a);
       return li;
     }),
   );
 }
 
-el.start.addEventListener('click', () => change(current, true));
 el.toggle.addEventListener('click', toggle);
 el.prev.addEventListener('click', previous);
 el.next.addEventListener('click', () => step(1));
@@ -212,6 +212,7 @@ el.seek.addEventListener('change', () => {
 });
 const fill = (range) => range.style.setProperty('--at', `${(100 * (range.value - range.min)) / (range.max - range.min)}%`);
 
+let nudge = 0;
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input')) return;
   if (e.key === ' ' && !e.target.closest('button, a')) {
@@ -219,6 +220,14 @@ addEventListener('keydown', (e) => {
     toggle();
   } else if (e.key === 'n') step(1);
   else if (e.key === 'p') previous();
+  else if ((e.key === '[' || e.key === ']') && songs[current]) {
+    // Nudge the lights against the music. Put the number you like in songs.json as "shift".
+    const song = songs[current];
+    song.shift = Math.round((song.shift + (e.key === ']' ? 0.02 : -0.02)) * 100) / 100;
+    say(`Lights shifted by ${song.shift.toFixed(2)} s`);
+    clearTimeout(nudge);
+    nudge = setTimeout(say, 2500, '');
+  }
 });
 if ('mediaSession' in navigator) {
   navigator.mediaSession.setActionHandler('nexttrack', () => step(1));
@@ -255,8 +264,12 @@ canvas.addEventListener('click', (e) => {
 
 const LINE = 21;
 let lineCount = 0;
-async function showCode() {
-  const source = (await (await fetch('night_drive.js')).text()).trimEnd().split(/\r?\n/);
+const pages = {};
+async function showCode(name) {
+  el.file.textContent = `${name}.js`;
+  pages[name] ??= fetch(`${name}.js`).then((r) => r.text());
+  const source = (await pages[name].catch(() => '')).trimEnd().split(/\r?\n/);
+  if (el.file.textContent !== `${name}.js`) return; // the record changed while we were reading
   const words = /(\/\/.*$)|('[^']*')|\b(export|const|let|function|return|if|for|of|new)\b|\b(\d+\.?\d*|\.\d+)\b|\b([A-Za-z_]\w*)(?=\()|([=+\-*/%<>?!&|]+)/g;
   const kinds = ['c', 'str', 'k', 'num', 'f', 'o'];
   lineCount = source.length;
@@ -286,7 +299,7 @@ let lit = null;
 function scrollCode(s) {
   if (!lineCount) return;
   // Once through per round trip, joining up seamlessly with its own second copy.
-  let at = (s * lineCount) / night.ROUND;
+  let at = (s * lineCount) / act().ROUND;
   if (at >= lineCount + 2) at = 2 + ((at - 2) % lineCount);
   const top = Math.max(0, at - 2);
   el.lines.style.transform = `translateY(${-top * LINE}px)`;
@@ -319,16 +332,16 @@ function frame(stamp) {
   } else if (show.phase === 'landing') {
     show.cue += dt * 1.25;
     show.s = Math.min(show.cue, LAND);
-    if (show.cue > LAND && show.want) show.slip += (dt * Math.PI * 2) / night.TURN; // keep turning while the song loads
+    if (show.cue > LAND && show.want) show.slip += (dt * Math.PI * 2) / act().TURN; // keep turning while the song loads
     if (show.cue >= LAND && playing) {
       show.phase = 'on';
-      show.time = Math.min(sound.time(), 3);
+      show.time = Math.min(sound.time() - song.shift, 3);
     } else if (show.cue > 7 && !playing && show.want && el.note.hidden && sound.ready) {
-      say('No sound yet? Press play on the SoundCloud player here, just this once.');
+      say(song.video ? 'No sound yet? It may be an ad, or it may need a tap on the video.' : 'No sound yet? Press play on the SoundCloud player here, just this once.');
       sound.show(true);
     }
   } else if (show.phase === 'on') {
-    const target = sound.time();
+    const target = sound.time() - song.shift;
     if (Math.abs(target - show.time) > 2.5) {
       // A jump: dim, move, and come back up.
       show.dip = Math.max(0, show.dip - dt * 6);
@@ -343,7 +356,7 @@ function frame(stamp) {
   } else if (show.phase === 'goodnight') {
     show.s += dt;
     show.bye += dt;
-    if (show.bye >= night.GOODNIGHT) {
+    if (show.bye >= act().GOODNIGHT) {
       park();
     }
   } else if (show.phase === 'leaving') {
@@ -366,12 +379,14 @@ function frame(stamp) {
   const wantLift = down && over > 0.985 ? 0 : 1;
   show.lift += clamp(wantLift - show.lift, -dt * 5, dt * 5);
 
-  const hit = playing && show.phase === 'on' ? night.kick(song, show.time) : 0;
+  const hit = playing && show.phase === 'on' ? act().kick(song, show.time) : 0;
   const kick = calm ? 0.25 * (hit > 0) : hit;
 
-  scene?.draw({
+  show.vinyl = act().spin(show.s) + show.slip;
+  if (song) scene?.draw({
     dt, now: stamp / 1000, s: show.s, bye: show.bye, arm: over, lift: show.lift, side: show.side, away: show.away,
-    vinylTurn: night.spin(show.s) + show.slip, kick, level: playing ? 0.36 + 0.6 * hit : 0, dip: show.dip, playing, hover,
+    vinylTurn: show.vinyl, kick, level: playing ? 0.36 + 0.6 * hit : 0, dip: show.dip, playing, hover, song, time: show.time,
+    moving: (show.phase === 'on' && playing) || show.phase === 'goodnight' || show.phase === 'leaving',
   });
   sleeve.frame(stamp, kick, playing);
   scrollCode(show.s);
@@ -411,13 +426,12 @@ function fit() {
 // ------------------------------------------------------------------ switch it on
 
 async function begin() {
-  showCode().catch(() => {});
   fill(el.volume);
   fill(el.seek);
   try {
     const list = await (await fetch('songs.json', { cache: 'no-cache' })).json();
-    songs = list.map((s) => ({ bpm: 100, kick: 0, drums: 0, ...s, link: soundLink(s.soundcloud), cover: s.cover && new URL(s.cover, document.baseURI).href })).filter((s) => {
-      if (!s.link) console.warn(`songs.json: "${s.title}" has no SoundCloud link the jukebox can read.`);
+    songs = list.map((s) => ({ bpm: 100, kick: 0, drums: 0, rests: [], shift: 0, scene: 'night_drive', ...s, ...source(s), cover: s.cover && new URL(s.cover, document.baseURI).href })).filter((s) => {
+      if (!s.link) console.warn(`songs.json: "${s.title}" has no SoundCloud or YouTube link the jukebox can read.`);
       return s.link && s.title;
     });
   } catch (e) {
@@ -445,6 +459,7 @@ async function begin() {
     putOn(Math.max(0, linked), false);
     markCurrent(current);
     put(songs[current], false);
+    warmUp(songs);
   }
   document.body.classList.add('lit');
   requestAnimationFrame(frame);

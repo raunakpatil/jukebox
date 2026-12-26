@@ -96,7 +96,7 @@ export class Sleeve {
 
     // the letters: mostly noise, with the song's own words in it
     const words = `${this.song.title} ${this.song.artist ?? ''}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
-    words.push('night', 'drive', 'neon', 'signal', 'home');
+    words.push(...(this.song.scene === 'let_it_happen' ? ['around', 'loop', 'current', 'drift', 'flow'] : ['night', 'drive', 'neon', 'signal', 'home']));
     this.chars = Array.from({ length: cols * rows }, () => LOOSE[(Math.random() * LOOSE.length) | 0]);
     this.word = new Uint8Array(cols * rows);
     for (let r = 0; r < rows; r++) {

@@ -28,7 +28,8 @@ export function kick(song, seconds) {
   if (beats < 0) return 0;
   const since = ((beats % 1) * 60) / bpm;
   const heavy = Math.floor(beats) % 2 ? 0.8 : 1;
-  const drums = seconds < song.drums ? 0.3 : 1;
+  const resting = seconds < song.drums || song.rests.some(([from, to]) => seconds > from && seconds < to);
+  const drums = resting ? 0.3 : 1;
   return drums * heavy * ease(0, 0.035, since) * Math.exp(-5.2 * since);
 }
 

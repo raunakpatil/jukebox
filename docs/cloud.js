@@ -25,7 +25,7 @@ export const soundLink = (link) => {
 const OPTIONS = { hide_related: true, show_comments: false, show_reposts: false, show_teaser: false, show_user: true, visual: false, buying: false, sharing: false, download: false };
 
 export class Cloud {
-  // on: { state(name), trouble(message), credit(uploader) }
+  // on: { state(name), trouble(message), credit(link, uploader) }
   constructor(holder, on) {
     this.holder = holder;
     this.on = on;
@@ -112,20 +112,21 @@ export class Cloud {
   }
 
   arrived() {
+    const link = this.link;
     this.widget.getDuration((ms) => (this.length = ms / 1000));
     this.widget.getCurrentSound((s) => {
       if (!s) {
         this.set('trouble');
         return this.on.trouble('SoundCloud no longer has it.');
       }
-      this.on.credit(s.user?.username ?? '');
+      this.on.credit(link, s.user?.username ?? '');
     });
     if (this.want) this.widget.play();
     else this.set('cued');
   }
 
   // Put a song on. Starts it too, if asked.
-  put(link, play) {
+  put({ link }, play) {
     this.link = link;
     this.want = play;
     this.over = false;
@@ -149,6 +150,7 @@ export class Cloud {
 
   pause() {
     this.want = false;
+    this.show(false);
     if (!this.ready) return;
     this.widget.pause();
     if (this.state === 'playing') this.set('paused');

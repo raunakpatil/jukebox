@@ -2,10 +2,24 @@
   {
     "title": "Nightcall",
     "artist": "Kavinsky",
+    "scene": "night_drive",
     "soundcloud": "https://soundcloud.com/recordmakers/11-kavinsky-nightcall-1",
     "bpm": 90.808,
     "kick": 0.476,
     "drums": 11,
-    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/c1/2d/fe/c12dfe8f-cdf6-e179-d69a-8ec35f760266/00602537248681.rgb.jpg/600x600bb.jpg"
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/c1/2d/fe/c12dfe8f-cdf6-e179-d69a-8ec35f760266/00602537248681.rgb.jpg/600x600bb.jpg",
+    "uploader": "Record Makers"
+  },
+  {
+    "title": "Let It Happen",
+    "artist": "Tame Impala",
+    "scene": "let_it_happen",
+    "youtube": "https://www.youtube.com/watch?v=-ed6UeDp1ek",
+    "bpm": 125,
+    "kick": 0.463,
+    "drums": 4.783,
+    "rests": [[104.2, 121.903], [279.4, 306.223]],
+    "shift": 0,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/a8/2e/b4/a82eb490-f30a-a321-461a-0383c88fec95/15UMGIM23316.rgb.jpg/600x600bb.jpg"
   }
 ]
