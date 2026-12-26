@@ -54,7 +54,7 @@ void main() {
   vec3 pools = vec3(0.);
   for (int i = 0; i < 8; i++) { vec2 d = (w - uPool[i].xy) / uPool[i].z; pools += uGel[i] * uPool[i].w * exp(-dot(d, d) * 1.6); }
   for (int i = 0; i < 12; i++) {
-    float off = abs(mod(th - uTurn5 - (float(i) + .5) * TAU / 12. + TAU * 1.5, TAU) - TAU * .5);
+    float off = abs(mod(th - (float(i) + .5) * TAU / 12. + TAU * 1.5, TAU) - TAU * .5);
     pools += vec3(.92, .95, 1.) * uPod[i] * exp(-sq(off / .24)) * .9 / (1. + 5. * max(r - .22, 0.));
   }
   col += pools * (.05 + .62 * t.x) * groove;
@@ -159,7 +159,7 @@ void main() {
     at += e * (sqrt((m + R * R) / max(m, 1e-5)) - 1.) * smoothstep(.34, .12, sqrt(m));
   }
   at *= mix(clamp(length(at), .285, .965) / length(at), 1., guest);
-  at = turn(uTurn5) * at;
+  at = turn(uTurn5 * (1. - guest)) * at;                    // the floor goes round the booth. The booth stays put
   vec2 out_ = normalize(at);                                // north is -z here
   float row = clamp(floor((r - .28) / .67 * 16.), 0., 15.);
   float here = uRows[int(row)];
@@ -173,7 +173,7 @@ void main() {
 
   vGlow = vec3(0.);
   for (int i = 0; i < 8; i++) { vec2 e = (at - uPool[i].xy) / uPool[i].z; vGlow += uGel[i] * uPool[i].w * exp(-dot(e, e) * 1.5); }
-  float sector = mod(iSpot.y, 6.2831853);                   // the strobes go round with everybody else
+  float sector = mod(iSpot.y + uTurn5 * (1. - guest), 6.2831853); // whichever strobe they are passing now
   int pod = int(sector / .5235988) + 11;
   for (int k = 0; k < 3; k++) {                             // only the nearest three can reach
     int i = (pod + k) % 12;
@@ -592,9 +592,7 @@ export class Rave {
     this.hits = Array.from({ length: 22 }, () => this.S.halo([1, 1, 1], 0.09, V(0, 0, 0), this.group, 0));
   }
 
-  shine({ song, time, on, turn }) {
-    const [c, s] = [Math.cos(turn), Math.sin(turn)];
-    const round = ([x, y, z]) => [x * c + z * s, y, z * c - x * s];
+  shine({ song, time, on }) {
     const { beams, hits } = this;
     const show = house.lasers(song, time);
     const power = show ? show.power * on * (this.S.calm ? 0.6 : 1) : 0;
@@ -603,7 +601,7 @@ export class Rave {
     house.HEADS.forEach(({ on: where, at: rest }, head) => {
       const back = where === 'wall';
       const lip = where === 'lip';
-      const from = back ? rest : round(rest);
+      const from = rest;
       const ink = show ? show.ink(head) : RED;
       this.heads[head].material.color.setRGB(...ink);
       this.heads[head].material.opacity = 0.9 * power;
@@ -615,8 +613,7 @@ export class Rave {
         if (lip) [yaw, tilt] = [0.62 * yaw + Math.atan2(rest[0], rest[2]), -0.14 - 0.55 * tilt];
         const aim = yaw + (back ? (head === 3 ? 0.42 : -0.42) : 0);
         const flat = Math.cos(tilt);
-        const level = [Math.sin(aim) * flat, -Math.sin(tilt), Math.cos(aim) * flat];
-        const way = back ? level : round(level);
+        const way = [Math.sin(aim) * flat, -Math.sin(tilt), Math.cos(aim) * flat];
         // as far as the heads of the crowd, or the table, or out of the picture
         let far = way[1] < 0 ? (from[1] - 0.09) / -way[1] : -1; // -1: it never comes down
         let [x, z] = [from[0] + way[0] * far, from[2] + way[2] * far];
@@ -641,7 +638,7 @@ export class Rave {
     const { uPool, uGel } = this.u;
     const rig = house.lamps(song, time);
     for (let i = 0; i < house.LAMPS; i++) {
-      const from = i < 4 ? round([-0.12 + 0.08 * i, 0.4, -0.14]) : [i % 2 ? 0.62 : -0.8, i < 6 ? 0.43 : 0.37, -1.05];
+      const from = i < 4 ? [-0.12 + 0.08 * i, 0.4, -0.14] : [i % 2 ? 0.62 : -0.8, i < 6 ? 0.43 : 0.37, -1.05];
       const [x, y] = rig.at(i);
       const strong = rig.power(i) * on;
       spots.iFrom.setXYZ(i, ...from);
@@ -703,10 +700,9 @@ export class Rave {
 
     this.booth.visible = up > 0.01;
     this.booth.position.y = -0.62 * (1 - up);
-    this.booth.rotation.y = turn; // the whole floor goes round, and everybody on it
     this.towers.position.y = -0.62 * (1 - up);
     this.towers.visible = this.booth.visible;
-    const { power, pair } = this.shine({ song, time, on: up * show, turn });
+    const { power, pair } = this.shine({ song, time, on: up * show });
     u.uColour.value.setRGB(...(power > 0.01 ? pair[0] : RED));
     u.uColour2.value.setRGB(...(power > 0.01 ? pair[1] : RED));
     u.uLaser.value = power;

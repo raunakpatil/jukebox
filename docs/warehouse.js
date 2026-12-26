@@ -184,7 +184,7 @@ export function strobes(song, seconds) {
 
 
 // THE LASERS. Red and blue, nothing in between.
-// Three heads over the booth and four round its edge, turning with it. Two on the back wall.
+// Three heads over the booth, four round its edge, two on the back wall.
 // yaw: where round the room. tilt: how far down. Each figure holds for four bars.
 export const HEADS = [
   { on: 'arch', at: [-0.13, 0.42, -0.14] }, { on: 'arch', at: [0, 0.44, -0.14] }, { on: 'arch', at: [0.13, 0.42, -0.14] },
