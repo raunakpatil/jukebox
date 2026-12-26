@@ -44,6 +44,7 @@
     "kick": 0.035,
     "drums": 6.892,
     "drops": [[20.606, 34.32], [48.035, 61.749], [75.463, 89.178], [109.749, 114.892], [116.606, 130.32]],
+    "hits": [83, 87, 91, 95, 99, 103, 107, 211, 215, 219, 223, 227, 231, 235],
     "uploader": "Skrillex",
     "cover": "https://i1.sndcdn.com/artworks-q0XxLlBsCYjl1zkD-Xx96IA-t500x500.jpg"
   },
@@ -72,5 +73,17 @@
     "uploader": "LSIMS",
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c6/35/33/c6353341-30ab-16f9-84de-9ec481f1b04b/075679607966.jpg/600x600bb.jpg",
     "credit": { "text": "Car model: Abu Saif (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/2026-formula-1-car-900b2d93db1b4fd7bfce436067e25287" }
+  },
+  {
+    "title": "The Child in Us",
+    "artist": "Enigma",
+    "scene": "yugas",
+    "soundcloud": "https://soundcloud.com/user-770892280/the-child-in-us-enigma",
+    "bpm": 127.24,
+    "kick": 0.13,
+    "drums": 6,
+    "uploader": "Custom songs",
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/9e/25/1c/9e251c8a-da56-8fe1-26bf-a53addfa629a/00724384206550.rgb.jpg/600x600bb.jpg",
+    "credit": { "text": "3D figures: made with Meshy (CC BY 4.0, modified)", "link": "https://www.meshy.ai" }
   }
 ]

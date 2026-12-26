@@ -34,10 +34,22 @@ export function tension(song, seconds) {
 }
 
 
+// "Yo, listen, you hear that?" Every light in the building goes out, and then
+// three strobes, one for each hit: on the four, on the and, on the one.
+export const HITS = [0, 0.5, 1];
+export function blackout(song, seconds) {
+  const b = beats(song, seconds);
+  const first = song.hits?.find((h) => b >= h - 0.36 && b < h + 1.62);
+  if (first === undefined) return null;
+  const n = HITS.findLastIndex((h) => b >= first + h - 0.02);
+  const since = n < 0 ? 9 : ((b - first - HITS[n]) * 60) / song.bpm;
+  return { n, dark: ease(first - 0.36, first - 0.30, b) * (1 - ease(first + 1.5, first + 1.62, b)), flash: since < 0.075 ? 1 : Math.exp(-34 * (since - 0.075)) };
+}
+
 // The last beat before it: lights out.
 export function dark(song, seconds) {
   const next = song.drops.find(([from]) => seconds < from);
-  return next ? ease(next[0] - 0.5, next[0] - 0.4, seconds) : 0;
+  return Math.max(blackout(song, seconds)?.dark ?? 0, next ? ease(next[0] - 0.5, next[0] - 0.4, seconds) : 0);
 }
 
 
@@ -106,9 +118,11 @@ export function pit(song, seconds) {
 
 
 // The whole room blinks. On the drop: the one of every other bar.
-// Before it: the snare, then every beat. Never three in a second,
+// Before it: the snare, then every beat. Never more than three in a second,
 // because somebody out there needs it slow.
 export function flash(song, seconds) {
+  const out = blackout(song, seconds);
+  if (out) return out.flash;
   const on = dropped(song, seconds);
   if (on) return (seconds - on[0] < 1 ? 1 : 0.45) * Math.exp(-7 * ((seconds - on[0]) % bars(song, 2)));
   if (seconds < song.drums) return 0;
@@ -171,7 +185,7 @@ export function lamps(song, seconds) {
 export const PODS = 12;
 export function strobes(song, seconds) {
   const b = beats(song, seconds);
-  if (b < 0) return () => 0;
+  if (b < 0 || blackout(song, seconds)) return () => 0;
   const { n, hard, since } = lastHit(song, seconds);
   const fade = (steps) => Math.exp(-10 * (((b * steps) % 1) / steps) * (60 / song.bpm));
   const dim = 1 - dark(song, seconds);

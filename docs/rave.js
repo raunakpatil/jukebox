@@ -5,6 +5,7 @@ import { TEXT } from './glyphs.js';
 import * as house from './warehouse.js';
 
 const TAU = Math.PI * 2;
+const STROBES = [[-0.8, 0.47, -1.0], [0.62, 0.47, -1.0], [0, 0.46, -0.1]];
 const LEVEL = 0.0085;
 const STAGE = 0.24;
 const RISER = 0.05; // the booth stands a step above the floor
@@ -24,6 +25,7 @@ uniform vec3 uColour, uColour2;
 uniform vec4 uPool[8];
 uniform vec3 uGel[8];
 uniform float uPod[12];
+uniform vec4 uStrobe;
 varying vec3 vW;
 vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 vec2 along(vec2 p, vec2 dx, vec2 dy, float rowH, float charW, float seed, float wordy) {
@@ -58,6 +60,7 @@ void main() {
     pools += vec3(.92, .95, 1.) * uPod[i] * exp(-sq(off / .24)) * .9 / (1. + 5. * max(r - .22, 0.));
   }
   col += pools * (.05 + .62 * t.x) * groove;
+  { vec3 to = uStrobe.xyz - vW; float d2 = dot(to, to); col += vec3(.88, .94, 1.) * uStrobe.w * max(to.y / sqrt(d2), 0.) * (.12 + 1.3 * t.x) * groove / (.30 + d2) * 1.9; }
   // a white label with a rubber stamp on it
   if (r < .24) {
     vec2 lt = along(p, px, py, .034, .022, 193., .5);
@@ -81,6 +84,7 @@ attribute vec3 iLook;       // skin, hair, trousers
 uniform float uTurn5, uBeats, uJump, uHands, uClock5, uSwaying, uLoose, uPit;
 uniform vec2 uWave;
 uniform float uRows[16], uUp, uPod[12];
+uniform vec4 uFinger;
 uniform vec4 uPool[8];
 uniform vec3 uGel[8];
 uniform vec4 uHead;         // the needle, and which way its arm lies
@@ -105,6 +109,9 @@ void main() {
   float up_ = uWave.y * exp(-near * near / .16);
   pose.raise = mix(pose.raise, vec2(2.15), up_); pose.elbow = mix(pose.elbow, vec2(.45), up_); pose.wide = mix(pose.wide, vec2(.2), up_); pose.inward *= 1. - up_;
   pose.hop = max(pose.hop, .6 * up_);
+  // you, up there: whoever is under your finger goes for it
+  { vec2 me = turn(uTurn5) * (iSpot.x * vec2(cos(iSpot.y), sin(iSpot.y))) - uFinger.xz; float you = uFinger.w * exp(-dot(me, me) * 42.);
+    pose.raise = mix(pose.raise, vec2(2.3), you); pose.elbow = mix(pose.elbow, vec2(.25), you); pose.wide = mix(pose.wide, vec2(.24), you); pose.inward *= 1. - you; pose.hop = max(pose.hop, 1.3 * you); }
 
   bool leg = aPart < .5 || aPart > 5.5;
   float me = sign(position.x);
@@ -193,6 +200,7 @@ void main() {
 const CROWD_FRAG = /* glsl */ `
 ${TEXT}
 uniform float uOn, uShow5, uBeats, uLaser, uDark;
+uniform vec4 uStrobe;
 uniform vec3 uColour, uColour2;
 varying vec3 vN, vW, vP, vShirt, vLook;
 varying float vPart, vLuck, vOut;
@@ -220,6 +228,8 @@ void main() {
   lit += vec3(1., .62, .42) * uOn * max(dot(n, to / sqrt(d2)) * .8 + .2, 0.) * .60 / (1. + 9. * d2) * (.75 + .35 * uKick);
   lit += vGlow * (.55 + .75 * max(n.y, 0.) + .35 * max(n.z, 0.)) * 1.25;
   lit *= 1. - .82 * uDark;
+  // one strobe, from one side, and hard: half of everybody is white and the other half is not there
+  { vec3 at = uStrobe.xyz - vW; lit += vec3(.90, .96, 1.) * uStrobe.w * (.75 + 3.2 * max(dot(n, normalize(at)), 0.) + 1.1 * max(n.y, 0.)); }
   // and the lasers catch whoever they catch
   float caught = step(.55, hash(vec2(floor(uBeats * 2.), floor(vLuck * 997.))));
   vec3 beam = fract(vLuck * 23. + floor(uBeats) * .5) < .5 ? uColour : uColour2 * 1.5;
@@ -282,7 +292,7 @@ export class Rave {
       uLoose: { value: 0 },
       uPit: { value: 0 },
       uWave: { value: new THREE.Vector2() },
-      uPod: { value: new Float32Array(house.PODS) },
+      uStrobe: { value: new THREE.Vector4(0, 1, 0, 0) }, uPod: { value: new Float32Array(house.PODS) },
       uPool: { value: Array.from({ length: house.LAMPS }, () => new THREE.Vector4(9, 9, 1, 0)) },
       uGel: { value: Array.from({ length: house.LAMPS }, () => new THREE.Color(0, 0, 0)) },
     };
@@ -589,6 +599,8 @@ export class Rave {
     this.beams = make(house.HEADS.length * house.EACH, 0.021, 1, 1, 0.62);
     this.spots = make(house.LAMPS, 0.125, 0, 0.1, 1);
     this.flares = Array.from({ length: house.LAMPS }, () => this.S.halo([1, 1, 1], 0.1, V(0, 0, 0), this.group, 0));
+    this.strobe = STROBES.map((at) => Object.assign(this.S.halo([0.92, 0.97, 1], 1.25, V(...at), this.group, 0), { renderOrder: 9 }));
+    for (const m of this.strobe) m.material.depthTest = false;
     this.hits = Array.from({ length: 22 }, () => this.S.halo([1, 1, 1], 0.09, V(0, 0, 0), this.group, 0));
   }
 
@@ -669,10 +681,13 @@ export class Rave {
     const on = show > 0.002;
     this.group.visible = on;
     if (!on) {
+      if (this.lit) [S.darkroom.print.uniforms.uLights.value, S.darkroom.print.uniforms.uBleach.value] = [1, 0];
+      this.lit = false;
       S.shared.uFlash.value = 0;
       S.shared.uWash2.value.setRGB(0, 0, 0);
       return S.shared.uWash.value.setRGB(0, 0, 0);
     }
+    this.lit = true;
     const calm = S.calm;
     const here = 1 - away * away * (3 - 2 * away);
     const dip = S.shared.uDip.value;
@@ -681,10 +696,17 @@ export class Rave {
     const jump = house.jump(song, time) * (calm ? 0.25 : 1);
     const tense = house.tension(song, time);
     const dark = house.dark(song, time) * up;
+    // lights out, and three strobes: left tower, right tower, over the booth
+    const cut = up > 0.5 ? house.blackout(song, time) : null;
+    const strobe = cut && !calm && cut.n >= 0 ? cut.flash * cut.dark * show : 0;
+    S.darkroom.print.uniforms.uLights.value = cut ? 1 - cut.dark * show * (calm ? 0.6 : 1) + strobe : 1;
+    S.darkroom.print.uniforms.uBleach.value = strobe;
+    this.strobe.forEach((m, i) => (m.material.opacity = cut?.n === i ? strobe : 0));
+    u.uStrobe.value.set(...STROBES[Math.max(0, cut?.n ?? 0)], strobe);
     u.uShow5.value = show;
     u.uTurn5.value = turn;
     u.uUp.value = up;
-    u.uOn.value = up * (1 - 0.9 * dark);
+    u.uOn.value = up * (1 - (cut ? 1 : 0.9) * dark);
     u.uBeats.value = beats;
     u.uJump.value = jump;
     u.uHands.value = house.hands(song, time);
@@ -708,7 +730,7 @@ export class Rave {
     u.uLaser.value = power;
     u.uPulse.value = up * (house.dropped(song, time) ? 1.5 : 0.8 + 0.5 * tense) * (time >= song.drums ? 1 : 0) * (1 - dark);
     const flash = house.flash(song, time) * up * show * (calm ? 0 : 1);
-    S.shared.uFlash.value = 0.55 * flash;
+    S.shared.uFlash.value = cut ? 0.62 * strobe : 0.55 * flash;
     const wash = ([r, g, b]) => [r, g, b * 1.5]; // blue needs a little help to be seen
     S.shared.uWash.value.setRGB(...wash(pair[0])).multiplyScalar(0.13 * power);
     S.shared.uWash2.value.setRGB(...wash(pair[1])).multiplyScalar(0.13 * power);

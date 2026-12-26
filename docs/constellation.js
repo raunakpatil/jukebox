@@ -555,6 +555,14 @@ export class Constellation {
       }
       (this.last ??= {})[key] = id;
     });
+    // and a finger, if there is one
+    const k = S.finger();
+    const pace = Math.hypot(k.vx, k.vy);
+    if (k.w > 0.4 && pace > 0.12 && form > 0.3 && !S.calm && time - (this.dipped ?? -9) > 0.05) {
+      this.dipped = time;
+      this.water.drop(...onto({ x: k.x, z: -k.y }), 0.032, Math.min(0.34, 0.10 + 0.10 * pace) * soak);
+    }
+    if (time < (this.dipped ?? -9)) this.dipped = -9;
     // under the ghost, only the bass: it comes up through the rim, on the drums
     const { id: hit, hard: how } = cat.thump(song, time);
     if (live && hit !== this.hit) this.water.shiver = 0.095 * how * aloft * form * (S.calm ? 0.4 : 1);

@@ -3,7 +3,7 @@ const LOOSE = 'abcdefghijkmnopqrstuvwxyz0123456789{}[]()<>?=+*/%$#@&|;:!~^';
 const CELL_W = 5;
 const CELL_H = 8.6;
 // what colour the wall and the shadows are
-const SHADE = { star_panther: ['#0a1f1a', '#081814'], grand_prix: ['#16181d', '#0d0f12'] };
+const SHADE = { star_panther: ['#0a1f1a', '#081814'], grand_prix: ['#16181d', '#0d0f12'], yugas: ['#1a0c2e', '#110720'] };
 
 const sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, w), height: Math.max(1, h) });
 
@@ -113,7 +113,7 @@ export class Sleeve {
 
     // the letters: mostly noise, with the song's own words in it
     const words = `${this.song.title} ${this.song.artist ?? ''}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
-    words.push(...({ let_it_happen: ['around', 'loop', 'current', 'drift', 'flow'], liquid_chrome: ['chrome', 'liquid', 'mirror', 'melt', 'disco'], warehouse: ['bass', 'sub', 'system', 'loud', 'strobe'], star_panther: ['stars', 'night', 'gold', 'prowl', 'orbit'], grand_prix: ['pole', 'apex', 'grid', 'pit', 'podium'] }[this.song.scene] ?? ['night', 'drive', 'neon', 'signal', 'home']));
+    words.push(...({ let_it_happen: ['around', 'loop', 'current', 'drift', 'flow'], liquid_chrome: ['chrome', 'liquid', 'mirror', 'melt', 'disco'], warehouse: ['bass', 'sub', 'system', 'loud', 'strobe'], star_panther: ['stars', 'night', 'gold', 'prowl', 'orbit'], grand_prix: ['pole', 'apex', 'grid', 'pit', 'podium'], yugas: ['lotus', 'karma', 'lila', 'river', 'child'] }[this.song.scene] ?? ['night', 'drive', 'neon', 'signal', 'home']));
     this.chars = Array.from({ length: cols * rows }, () => LOOSE[(Math.random() * LOOSE.length) | 0]);
     this.word = new Uint8Array(cols * rows);
     for (let r = 0; r < rows; r++) {

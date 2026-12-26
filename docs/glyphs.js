@@ -12,6 +12,7 @@ const ROOM_WORDS = {
   liquid_chrome: ['chrome', 'liquid', 'mirror', 'melt', 'disco', 'light', 'very', 'slow', 'around', 'again', 'loop', 'glow'],
   warehouse: ['bass', 'sub', 'system', 'warehouse', 'strobe', 'smoke', 'red', 'loud', 'floor', 'booth', 'wheel', 'again'],
   star_panther: ['stars', 'night', 'gold', 'prowl', 'quiet', 'paw', 'moon', 'lake', 'eyes', 'orbit', 'leap', 'dark'],
+  yugas: ['karma', 'lila', 'maya', 'yuga', 'lotus', 'conch', 'arrow', 'river', 'fire', 'child', 'rama', 'dream'],
   grand_prix: ['pole', 'apex', 'grid', 'pit', 'slicks', 'flag', 'lap', 'box', 'push', 'podium', 'turn', 'fast'],
   home: ['home', 'listen', 'vinyl', 'needle', 'groove', 'coffee', 'plant', 'wood', 'sunday', 'warm', 'quiet', 'record'],
 };
@@ -85,6 +86,7 @@ uniform float uTime, uRoom, uBeat, uKick, uDip, uFidget, uHome;
 uniform vec3 uMoon, uDim, uDay, uDay2, uLampLight, uAmpLight, uNeon, uKey;
 uniform float uLampReach, uFlash;
 uniform vec3 uWash, uWash2;
+uniform vec4 uTouch, uFinger, uPing;   // a finger: on the picture, in the room, and the last time it tapped
 uniform highp sampler2D uShade;
 uniform mat4 uShadeM;
 
@@ -99,6 +101,11 @@ float glyph(float code, vec2 g, vec2 dx, vec2 dy) {
   vec2 at = vec2(mod(code, ${COLS}.), floor(code / ${COLS}.));
   return textureGrad(uAtlas, (at + vec2(g.x, 1. - g.y)) * s, dx * s, dy * s).r;
 }
+// How awake are the letters here? They stir where the finger is, and a tap goes out in a ring.
+float wake() {
+  vec2 d = gl_FragCoord.xy - uTouch.xy; float wide = max(uTouch.z, 1.), m = dot(d, d) / (wide * wide), ring = sqrt(m) - uPing.z * 9.;
+  return uTouch.w * exp(-m) + uPing.w * exp(-ring * ring * 2.5);
+}
 float loose(float r) { return floor(texelFetch(uWords, ivec2(int(r * 63.99), 31), 0).r * 255. + .5); }
 
 // p is measured in characters. Gives (ink, is this a word).
@@ -106,19 +113,20 @@ vec2 text(vec2 p, vec2 dx, vec2 dy, float seed, float wordy) {
   vec2 c = floor(p), f = p - c;
   float shift = c.x + floor(hash(vec2(c.y, seed + 3.)) * 12.);
   float slot = floor(shift / 12.), at = shift - slot * 12.;
-  float h = hash(vec2(slot * 1.7 + seed, c.y + 7.5));
+  float h = hash(vec2(slot * 1.7 + seed, c.y + 7.5)), up = uTouch.w + uPing.w > .003 ? wake() : 0.;
   if (h < wordy) {
     int row = int(h / wordy * ${WORD_ROWS - 0.01});
     float len = floor(texelFetch(uWords, ivec2(15, row), 0).r * 255. + .5);
     float i = at - floor(hash(vec2(slot + 9., c.y + seed)) * (12. - len));
     if (i >= 0. && i < len) {
       float code = floor(texelFetch(uWords, ivec2(int(i), row), 0).r * 255. + .5);
-      return vec2(glyph(code, f, dx, dy), 1.);
+      return vec2(glyph(code, f, dx, dy) * (1. + 1.5 * up), 1.);
     }
   }
   float tick = floor(uTime * .55 * uFidget + hash(c + seed) * 9.);
+  if (up > .02) tick += floor(uTime * 11. + hash(c + 5.) * 7.) * step(hash(c * 1.7 + seed), up);
   float r = hash(c * 1.13 + seed * 17.3 + tick * 3.1);
-  float bright = .22 + .6 * hash(c * 1.31 + seed + 40.);
+  float bright = .22 + .6 * hash(c * 1.31 + seed + 40.) + 1.0 * up;
   return vec2(glyph(loose(r), f, dx, dy) * bright * step(.08, hash(c + seed * 5.)), 0.);
 }
 
@@ -149,6 +157,7 @@ vec3 light(vec3 P, vec3 N) {
   float ad = dot(a, a);
   c += uAmpLight * (.4 + .6 * max(dot(N, a) / sqrt(ad), 0.)) / (1. + 7. * ad) * (.55 + .45 * uBeat) * mix(.45, 1., uRoom);
   c += (uFlash * vec3(.95, .92, .88) + mix(uWash, uWash2, smoothstep(-.75, .75, P.x)) * 2.2) * (.35 + .65 * max(N.y, .6 * N.z)) / (1. + .35 * dot(P, P));
+  if (uFinger.w > .003) { vec3 f = uFinger.xyz - P; float fd = dot(f, f); c += (uNeon * .8 + uLampLight * 1.1) * uFinger.w * (.35 + .65 * max(dot(N, f / sqrt(fd)), 0.)) / (1. + 13. * fd); }
   return c * mix(1., .34, smoothstep(2.5, 6., length(P.xz * vec2(1., .5))));
 }
 
@@ -180,9 +189,24 @@ varying float vTint;
 #ifdef TINTED
 attribute float aTint;
 #endif
+#ifdef EQ
+attribute vec3 aMid;
+uniform vec3 uShelf;
+#endif
+#ifdef LEAF
+uniform vec4 uFinger;
+uniform float uRustle, uTime;
+#endif
 void main() {
   vP = position; vN = normal;
   vec4 w = modelMatrix * vec4(position, 1.);
+  #ifdef EQ
+  { float d = (aMid.x - uShelf.x) / .075; w.z += .13 * uShelf.y * exp(-d * d); }   // they lean out where you run a finger along them
+  #endif
+  #ifdef LEAF
+  { vec3 d = w.xyz - uFinger.xyz; float m = uFinger.w * exp(-dot(d, d) * 11.), up = clamp(w.y - .05, 0., 1.);   // leaves get out of the way
+    w.xyz += normalize(d + vec3(.001)) * m * .13 + uRustle * up * vec3(.035 * sin(w.y * 11. + uTime * 13. + w.x * 7.), .012 * sin(uTime * 17. + w.x * 19.), .03 * cos(w.x * 9. + uTime * 11.)); }
+  #endif
   vW = w.xyz; vWN = normalize(mat3(modelMatrix) * normal);
   vTint = 1.;
   #ifdef TINTED
@@ -195,7 +219,7 @@ export const ROOM_FRAG = /* glsl */ `
 ${TEXT}
 uniform vec3 uTint, uGlow;
 uniform vec2 uCell;
-uniform float uSeed, uWordy, uSideways, uBase, uRainbow, uGloss;
+uniform float uSeed, uWordy, uSideways, uBase, uRainbow, uGloss, uWarm;
 #ifdef DESK
 uniform vec4 uFoot[10];
 #endif
@@ -260,7 +284,7 @@ void main() {
     col *= 1. - .35 * exp(-abs(vW.y - .52) * 9.) * step(-.7, vW.x);
   }
   #endif
-  col += uGlow * (.42 + .95 * t.x + .22 * uBeat);
+  col += uGlow * (.42 + .95 * t.x + .22 * uBeat) * (1. + uWarm);
   gl_FragColor = vec4(col * uDip, 1.);
 }`;
 
@@ -399,6 +423,8 @@ void main() {
 
 export const CITY_VERT = /* glsl */ `
 uniform float uTurn, uFlip;
+uniform vec4 uFinger;
+varying float vNear;
 attribute vec2 iPos;
 attribute vec4 iShape;  // width, depth, rotation, luck
 attribute vec3 iLife;   // height, lit, kind of light
@@ -407,7 +433,9 @@ varying vec2 vUv2, vFace;
 varying float vRoof, vLuck;
 vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 void main() {
-  float H = iLife.x;
+  vec2 home = rot(iPos, uTurn) - vec2(uFinger.x, -uFinger.z);
+  vNear = uFinger.w * exp(-dot(home, home) * 34.);
+  float H = iLife.x * (1. + .42 * vNear);
   vec3 b = position * vec3(iShape.x, H, iShape.y);
   vec2 q = rot(rot(vec2(b.x, -b.z), iShape.z) + iPos, uTurn);
   vec2 nq = rot(rot(vec2(normal.x, -normal.z), iShape.z), uTurn);
@@ -425,6 +453,7 @@ void main() {
 export const CITY_FRAG = /* glsl */ `
 ${TEXT}
 uniform float uFlip;
+varying float vNear;
 varying vec3 vW, vWN, vLife;
 varying vec2 vUv2, vFace;
 varying float vRoof, vLuck;
@@ -456,7 +485,7 @@ void main() {
     vec2 id = c + vec2(vFace.x * 91., vLuck * 431.);
     // Someone is always up. Someone always goes to bed.
     float shift = floor(uTime * .16 * uFidget + 9. * hash(id + 5.));
-    float up = step(hash(id + shift * 3.7), .52 + .1 * tall);
+    float up = step(hash(id + shift * 3.7), .52 + .1 * tall + .5 * vNear);
     float pane = smoothstep(.06, .15, f.x) * smoothstep(.94, .85, f.x) * smoothstep(.08, .18, f.y) * smoothstep(.95, .84, f.y);
     float who = hash(id + 77.);
     vec3 lamp = mix(vec3(1., .90, .68), vec3(1., .77, .45), step(.74, who));
@@ -466,7 +495,7 @@ void main() {
     float ink = glyph(loose(hash(id + 21. + shift)), vec2(f.x, 1. - f.y), qx, qy);
     col = night * (.6 + 1.1 * ink);
     // Every window jumps on the kick, some harder than others.
-    float jump = .66 + uKick * (.35 + .75 * hash(id + 31.));
+    float jump = .66 + uKick * (.35 + .75 * hash(id + 31.)) + .7 * vNear;
     vec3 glass = lamp * (.90 - .50 * ink) * (.72 + .28 * hash(id + 3.)) * jump;
     col = mix(col, glass, up * pane * lit);
     // A sign running down the front of the tall ones.

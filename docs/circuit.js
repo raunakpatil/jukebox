@@ -254,11 +254,12 @@ void main() {
 
 const FOLK_VERT = /* glsl */ `
 attribute float aArm; attribute vec4 iSpot; attribute vec3 iShirt;
-uniform float uCheer7, uBeat7, uLaid7; uniform vec2 uNeedle7, uWave7;
+uniform float uCheer7, uBeat7, uLaid7; uniform vec2 uNeedle7, uWave7; uniform vec4 uFinger;
 varying vec3 vN, vWN, vW, vP, vShirt; varying float vSkin, vLuck;
 void main() {
   vec3 p = position; float me = sign(p.x), luck = iSpot.w, keen = clamp(uCheer7 * 1.5 - luck * .5, 0., 1.);
   keen = max(keen, uWave7.y * smoothstep(.075, .015, abs(fract(atan(-iSpot.y, iSpot.x) / 6.2832 - uWave7.x + .5) - .5)));
+  { vec2 me = (modelMatrix * vec4(iSpot.x, 0., iSpot.y, 1.)).xz - uFinger.xz; keen = max(keen, 1.3 * uFinger.w * exp(-dot(me, me) * 60.)); }   // hello
   if (aArm > .5) { p -= vec3(me * .16, .74, 0.); float a = keen * (2.5 + .3 * sin(uBeat7 * 3.1416 + luck * 9.)); float c = cos(a), s = sin(a); p.xy = mat2(c, me * s, -me * s, c) * p.xy; p *= smoothstep(.06, .3, keen); p += vec3(me * .16, .74, 0.); }
   float hop = keen * pow(abs(sin(3.14159 * (uBeat7 - .10 * luck))), 1.6) * .32;
   float a = iSpot.z * 6.2832, c = cos(a), s = sin(a); vec3 n = normal; p.xz = mat2(c, s, -s, c) * p.xz; n.xz = mat2(c, s, -s, c) * n.xz;
@@ -1280,6 +1281,10 @@ export class Circuit {
     const fight = gp.PASSES.filter(([b]) => b > 76 && beat > b - 2.5 && beat < b + 1.2).map(([, who]) => who);
     if ((beat > 150 && beat < 190) || (beat > 322 && beat < 357) || (beat > 50 && beat < 70)) fight.push('VEX');
     if (beat > 226 && beat < 243) fight.push('BEA');
+    // point at a car and it tells you who it is
+    const k = this.S.finger();
+    const mine = k.w > 0.3 ? this.spots.map((p, i) => { const o = this.out(p.x, p.y); return [Math.hypot(o.x - k.x, -o.z - k.y), i]; }).sort((a, b) => a[0] - b[0])[0] : null;
+    if (mine && mine[0] < 0.13 && mine[1]) fight.push(CARS[mine[1]].name);
     this.tags.forEach((tag, i) => {
       const p = this.spots[i];
       const on = i ? fight.includes(CARS[i].name) : beat > 16 && beat < 362;

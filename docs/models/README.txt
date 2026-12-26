@@ -22,3 +22,14 @@ https://creativecommons.org/licenses/by/4.0/
 
 Changes: simplified from 2.2 million triangles to 16 thousand; wings, floor and
 wheels rebuilt; helmet added; ten made-up liveries painted on in the shader.
+
+
+yugas (16 figures)
+
+Generated with Meshy (https://www.meshy.ai) from pictures made for this page
+
+Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: simplified to 12 to 22 thousand triangles each, textures reduced,
+split into moving parts, new light, new movement.

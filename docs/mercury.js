@@ -13,6 +13,7 @@ const WORLD = /* glsl */ `
 precision highp float;
 uniform vec3 uTint3;
 uniform float uClock, uUp, uBeat3, uMix, uFit;
+uniform vec2 uLean;       // it is drawn to you
 uniform int uFrom, uTo;
 ${chrome.METAL}
 float form(int i, vec3 p) {
@@ -22,6 +23,7 @@ float form(int i, vec3 p) {
 float map(vec3 p) {
   vec3 q = vec3(p.x, p.y / uFit + (1. - uUp) * 1.75, p.z);
   q.xz /= uFit;
+  q.xz -= uLean * clamp(q.y, 0., 1.4);
   float d = form(uTo, q);
   if (uMix < .999) d = mix(form(uFrom, q), d, uMix);
   d *= uFit;
@@ -210,6 +212,7 @@ export class Mercury {
       uBeat3: { value: 0 },
       uMix: { value: 1 },
       uFit: { value: 1 },
+      uLean: { value: new THREE.Vector2(0, 0) },
       uFrom: { value: 0 },
       uTo: { value: 0 },
     };
@@ -318,6 +321,7 @@ export class Mercury {
     w.uUp.value = up;
     w.uFit.value = fit; // shorter when there is a TV overhead
     w.uBeat3.value = kick;
+    if (!calm) w.uLean.value.set(...(this.finger?.().lean ?? [0, 0]));
     const { from, to, mix } = chrome.becoming(song, time);
     w.uFrom.value = from;
     w.uTo.value = to;

@@ -17,6 +17,7 @@ varying vec2 q;
 uniform sampler2D uMemory;
 uniform vec2 uBall, uPush;
 uniform float uDt, uWet, uCalm;
+uniform vec4 uStir;       // a finger in it: where, and which way it is going
 uniform vec4 uWhirl[${WHIRLS}]; // x, y, strength, 1 / core²
 uniform int uCount;
 #define TAU 6.2831853
@@ -38,6 +39,8 @@ vec2 flow(vec2 x) {
     float m2 = max(dot(e, e), 1e-6);
     u += w.z * (1. - exp(-m2 * w.w)) / m2 * vec2(-e.y, e.x);
   }
+  vec2 to = x - uStir.xy;
+  u += uStir.zw * exp(-dot(to, to) / .011);
   float r = length(x);
   return u * smoothstep(.205, .30, r) * (1. - smoothstep(.90, .985, r));
 }
@@ -195,7 +198,7 @@ export class Currents {
       fragmentShader: FLOW,
       depthTest: false,
       depthWrite: false,
-      uniforms: { uMemory: { value: null }, uBall: { value: new THREE.Vector2() }, uPush: { value: new THREE.Vector2() }, uDt: { value: 0 }, uWet: { value: 0 }, uCalm: { value: 0 }, uWhirl: { value: blank() }, uCount: { value: 0 } },
+      uniforms: { uMemory: { value: null }, uBall: { value: new THREE.Vector2() }, uPush: { value: new THREE.Vector2() }, uDt: { value: 0 }, uWet: { value: 0 }, uCalm: { value: 0 }, uStir: { value: new THREE.Vector4(9, 9, 0, 0) }, uWhirl: { value: blank() }, uCount: { value: 0 } },
     });
     this.lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.flow);
@@ -291,6 +294,9 @@ export class Currents {
     f.uBall.value.set(bx, by);
     f.uPush.value.set(-by * w * pace, bx * w * pace);
     f.uWet.value = wet;
+    const k = this.finger?.();
+    if (k?.w > 0.05 && wet > 0.3) f.uStir.value.set(k.x * c - k.y * n, k.x * n + k.y * c, (k.vx * c - k.vy * n) * 0.85 * k.w, (k.vx * n + k.vy * c) * 0.85 * k.w);
+    else f.uStir.value.set(9, 9, 0, 0);
     f.uCalm.value = bye > 0 || away > 0 ? 2.6 : 0;
 
     // whirlpools

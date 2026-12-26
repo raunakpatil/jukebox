@@ -19,12 +19,14 @@ export function dressDesk(S, boxes) {
 
   // ---- a pair of speakers, breathing with the kick
   S.cones = [];
+  Object.assign(S.props, { cabinets: [], reels: [], buds: [] });
   const cabinet = S.room({ tint: [0.87, 0.79, 1.14], tint2: [1.78, 1.32, 0.66], tint3: [1.06, 1.06, 1.32], real: REAL.cabinet, seed: 101, tinted: true });
   const baffle = S.room({ tint: [0.55, 0.5, 0.79], tint2: [0.82, 0.66, 0.73], tint3: [0.66, 0.69, 0.92], real: REAL.baffle, seed: 102, cell: [0.026, 0.044], tinted: true });
   const paper = S.room({ tint: [1.25, 1.16, 1.78], tint2: [1.72, 1.39, 1.32], tint3: [1.32, 1.45, 1.85], real: REAL.cone, seed: 103, cell: [0.017, 0.028], base: 0.42 });
   const bright = S.plain([0.42, 0.34, 0.66], [0.72, 0.5, 0.3], [0.5, 0.55, 0.8]);
   for (const side of [-1, 1]) {
     const g = group(side < 0 ? -1.86 : 1.99, -1.68, side * -0.16);
+    S.props.cabinets.push(g);
     put(boxes([{ size: [0.54, 0.78, 0.44], at: [0, 0.41, 0] }, { size: [0.42, 0.03, 0.34], at: [0, 0.012, 0], tint: 0.3 }]), cabinet, g);
     S.add(boxes([{ size: [0.49, 0.73, 0.012], at: [0, 0.41, 0.224] }]), baffle, g);
     S.trim(g, [0.54, 0.78, 0.44], [0, 0.41, 0], bright);
@@ -81,6 +83,7 @@ export function dressDesk(S, boxes) {
     bud.position.copy(h);
     bud.rotation.set(0.55, yaw, 0.25, 'YXZ');
     S.scene.add(bud);
+    S.props.buds.push(bud);
     put(new THREE.SphereGeometry(0.041, 32, 24).scale(1, 0.92, 1.14), body, bud);
     put(new THREE.SphereGeometry(0.03, 24, 18).scale(1, 0.8, 1).translate(0, 0.017, 0.012), body, bud);
     S.add(new THREE.SphereGeometry(0.0165, 20, 14).scale(0.62, 0.3, 1.15).translate(0.004, 0.0385, 0.012), hollow, bud); // the speaker
@@ -96,7 +99,7 @@ export function dressDesk(S, boxes) {
   }
 
   // ---- coffee, still hot
-  const cup = group(-1.52, 0.84);
+  const cup = (S.props.cup = group(-1.52, 0.84));
   put(new THREE.CylinderGeometry(0.2, 0.2, 0.014, 48).translate(0, 0.007, 0), S.room({ tint: [1.19, 0.87, 1.19], tint2: [1.98, 1.45, 0.82], tint3: [1.06, 1.06, 1.32], real: REAL.saucer, seed: 120, cell: [0.02, 0.034] }), cup);
   const glaze = S.room({ tint: [1.98, 1.85, 2.57], tint2: [3.3, 2.9, 1.98], tint3: [1.85, 2.24, 2.9], real: REAL.cup, seed: 121, cell: [0.026, 0.044], wordy: 0.4, gloss: 1, side: THREE.DoubleSide });
   put(lathe([[0.001, 0.016], [0.098, 0.016], [0.116, 0.034], [0.128, 0.25], [0.131, 0.262], [0.126, 0.264], [0.12, 0.25], [0.11, 0.05]], 48), glaze, cup);
@@ -106,17 +109,24 @@ export function dressDesk(S, boxes) {
   S.steamAt = V(-1.52, TOP + 0.25, 0.84);
 
   // ---- a tape
-  const tape = group(1.55, -0.02, 0.9);
+  const tape = (S.props.tape = group(1.55, -0.02, 0.9));
   put(boxes([{ size: [0.31, 0.045, 0.195], at: [0, 0.023, 0] }]), S.room({ tint: [1.06, 0.95, 1.52], tint2: [1.45, 1.12, 1.06], tint3: [1.06, 1.19, 1.58], real: REAL.tape, seed: 130, cell: [0.017, 0.028], tinted: true }), tape);
   S.add(boxes([{ size: [0.255, 0.003, 0.115], at: [0, 0.0465, -0.018] }]), S.room({ tint: [0.79, 0.4, 0.66], tint2: [1.06, 0.79, 0.4], tint3: [0.53, 0.79, 1.06], glow: [0.4, 0.09, 0.26], glow2: [0.42, 0.33, 0.08], glow3: [0.08, 0.36, 0.42], real: REAL.tapeLabel, seed: 131, cell: [0.017, 0.028], wordy: 0.6, tinted: true }), tape);
-  for (const x of [-0.06, 0.06]) S.add(new THREE.TorusGeometry(0.019, 0.006, 8, 24).rotateX(Math.PI / 2).translate(x, 0.051, -0.018), bright, tape);
+  for (const x of [-0.06, 0.06]) {
+    const reel = new THREE.Group();
+    reel.position.set(x, 0.051, -0.018);
+    tape.add(reel);
+    S.props.reels.push(reel);
+    S.add(new THREE.TorusGeometry(0.019, 0.006, 8, 24).rotateX(Math.PI / 2), bright, reel);
+    S.add(boxes([0, 1, 2].map((i) => ({ size: [0.006, 0.004, 0.034], at: [0, 0, 0], yaw: (i * Math.PI) / 3 }))), bright, reel);
+  }
 
   // ---- records waiting their turn, one half out of its sleeve
   const pile = group(1.93, -0.5, -0.14);
   const sleeves = [];
   for (let i = 0; i < 6; i++) sleeves.push({ size: [0.66, 0.02, 0.66], at: [0.012 * Math.sin(i * 2.4), 0.011 + i * 0.0215, 0.014 * Math.cos(i * 1.7)], yaw: 0.07 * Math.sin(i * 3.1), tint: 0.55 + 0.75 * ((i * 0.618) % 1) });
   put(boxes(sleeves), S.room({ tint: [1.39, 1.29, 1.85], tint2: [1.85, 1.98, 1.58], tint3: [1.32, 1.45, 1.85], rainbow: 1, real: REAL.sleeves, seed: 140, cell: [0.028, 0.048], wordy: 0.3, tinted: true }), pile);
-  const loose = new THREE.Group();
+  const loose = (S.props.loose = new THREE.Group());
   loose.position.set(-0.17, 0.145, 0.13);
   loose.rotation.set(0.0, 0.3, 0.02);
   pile.add(loose);
@@ -125,11 +135,11 @@ export function dressDesk(S, boxes) {
   S.add(new THREE.CircleGeometry(0.088, 40).rotateX(-Math.PI / 2).translate(0, 0.0056, 0), S.room({ tint: [0.79, 0.26, 0.53], tint2: [0.92, 0.53, 0.26], tint3: [0.4, 0.66, 0.79], glow: [0.72, 0.13, 0.43], glow2: [0.78, 0.36, 0.08], glow3: [0.12, 0.6, 0.68], real: REAL.label, seed: 142, cell: [0.017, 0.028] }), loose);
 
   // ---- a notebook, for the ones worth remembering
-  const book = group(1.86, 0.52, -0.24);
+  const book = (S.props.book = group(1.86, 0.52, -0.24));
   put(boxes([{ size: [0.54, 0.014, 0.72], at: [0, 0.008, 0], tint: 0.5 }, { size: [0.54, 0.012, 0.72], at: [0, 0.052, 0], tint: 1 }]), S.room({ tint: [1.12, 0.82, 1.58], tint2: [1.98, 0.99, 0.79], tint3: [0.92, 1.12, 1.58], real: REAL.notebook, seed: 150, cell: [0.03, 0.052], tinted: true }), book);
   put(boxes([{ size: [0.51, 0.032, 0.69], at: [0.004, 0.03, 0] }]), S.room({ tint: [2.51, 2.44, 2.9], tint2: [3.7, 3.43, 2.51], tint3: [2.38, 2.77, 3.3], real: REAL.pages, seed: 151, cell: [0.012, 0.008], wordy: 0, base: 0.7, tinted: true }), book);
   put(boxes([{ size: [0.014, 0.004, 0.73], at: [0.2, 0.06, 0] }, { size: [0.3, 0.004, 0.14], at: [-0.03, 0.06, -0.16], tint: 1.6 }]), S.room({ tint: [2.11, 1.85, 2.9], tint2: [3.17, 2.38, 1.32], tint3: [2.11, 2.51, 3.17], real: REAL.ribbon, seed: 152, cell: [0.02, 0.034], wordy: 0.7, tinted: true }), book);
-  const pen = new THREE.Group();
+  const pen = (S.props.pen = new THREE.Group());
   pen.position.set(0.05, 0.073, 0.12);
   pen.rotation.set(0, 0.62, Math.PI / 2);
   book.add(pen);
@@ -166,7 +176,7 @@ export function dressDesk(S, boxes) {
         gl_FragColor = vec4(col * uDip, 1.);
       }`,
   });
-  const frame = new THREE.Group();
+  const frame = (S.props.frame = new THREE.Group());
   frame.position.set(-1.72, 0.94, -2.235);
   S.scene.add(frame);
   put(new THREE.PlaneGeometry(0.62, 0.84).translate(0, 0, 0.012), portrait, frame);
@@ -191,11 +201,12 @@ export function dressDesk(S, boxes) {
 }
 
 export function breathe(S, { now, kick, dip }) {
-  for (const c of S.cones) c.cone.position.z = c.rest + c.throw * kick;
+  for (const c of S.cones) c.cone.position.z = c.rest + c.throw * (kick + (c.extra ?? 0));
+  const gust = S.gust ?? 0; // a breath on the coffee
   S.steam.forEach((m, i) => {
     const p = (now * 0.13 + i / S.steam.length) % 1;
     m.position.set(S.steamAt.x + 0.045 * Math.sin(now * 0.6 + i * 2 + p * 4) * p, S.steamAt.y + 0.36 * p, S.steamAt.z + 0.02 * Math.cos(now * 0.5 + i));
-    m.scale.setScalar(0.07 + 0.13 * p);
-    m.material.opacity = 0.3 * Math.sin(Math.PI * p) * dip;
+    m.scale.setScalar((0.07 + 0.13 * p) * (1 + 0.8 * gust));
+    m.material.opacity = (0.3 + 0.4 * gust) * Math.sin(Math.PI * p) * dip;
   });
 }

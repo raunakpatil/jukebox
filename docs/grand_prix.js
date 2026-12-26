@@ -69,7 +69,6 @@ export const STORY = [
   [359.5, 'From eighth, from ninth, from backwards.'],
   [368.75, 'Champagne.'],
 ];
-export const told = (time) => Math.max(0, STORY.findLastIndex(([beat]) => time >= at(beat)));
 
 
 // THE CIRCUIT. Left to right along the front, and round to the left.
@@ -518,5 +517,5 @@ export const ROCKETS = [355, 357, 359.5, 361, 363, 365, 367, 368.75, 370, 372, 3
 
 // It is painted on from the needle, and at the end it is a record again.
 export const laid = (s, bye) => ease(1.4, 4.0, s) * (1 - ease(7.0, 9.4, bye));
-export const ROUND = 60;                // seconds to read this page
+export const ROUND = 56;                // seconds to read this page
 export const GOODNIGHT = 9.6;           // he is not done with that bottle
