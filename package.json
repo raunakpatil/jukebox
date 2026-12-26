@@ -1,0 +1,8 @@
+{
+  "name": "jukebox",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A night-drive jukebox. Everything the public sees is in docs/.",
+  "scripts": { "start": "node preview.js" }
+}

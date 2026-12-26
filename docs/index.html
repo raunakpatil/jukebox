@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Night Drive Jukebox</title>
+<meta name="description" content="Pick a record. The needle drops, the vinyl melts, and a city wakes up in the groove.">
+<meta name="theme-color" content="#0a0b11">
+<meta property="og:title" content="Night Drive Jukebox">
+<meta property="og:description" content="Pick a record. The needle drops, the vinyl melts, and a city wakes up in the groove.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://raunakpatil.com/jukebox/">
+<meta property="og:image" content="https://raunakpatil.com/jukebox/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A turntable at night with a small glowing city standing on the record.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/DejaVuSansMono-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preconnect" href="https://w.soundcloud.com">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main id="stage">
+  <h1 class="unseen">Night Drive Jukebox</h1>
+  <canvas id="scene" aria-label="A turntable at night. While a song plays, the record turns into a small city and a car drives home through it."></canvas>
+  <button id="start" type="button" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+    <span>Play</span>
+  </button>
+  <div id="tip" hidden></div>
+</main>
+
+<aside id="panel" aria-label="Jukebox">
+  <header>
+    <div class="lights" aria-hidden="true"><b></b><b></b><b></b></div>
+    <span class="file">night_drive.js</span>
+    <span class="state"><i aria-hidden="true"></i><span id="status" role="status">ready</span> <span id="fps">0.0 fps</span></span>
+    <a id="from" href="https://soundcloud.com" target="_blank" rel="noopener">SoundCloud</a>
+  </header>
+
+  <section class="pick" aria-labelledby="pick">
+    <h2 id="pick">// pick a record</h2>
+    <ol id="songs"></ol>
+  </section>
+
+  <div id="code" aria-hidden="true"><div id="lines"></div></div>
+
+  <canvas id="cover" role="img" aria-label="Cover art"></canvas>
+
+  <div id="cloud"></div>
+
+  <footer>
+    <p id="note" role="alert" hidden></p>
+    <div class="keys">
+      <button id="prev" type="button" aria-label="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.4v14H6zM19 5v14L9.4 12z"/></svg></button>
+      <button id="toggle" type="button" aria-label="Play">
+        <svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+        <svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>
+      </button>
+      <button id="next" type="button" aria-label="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 5H18v14h-2.4zM5 5l9.6 7L5 19z"/></svg></button>
+      <span id="now">0:00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in song" disabled>
+      <span id="total">-:--</span>
+      <label class="vol">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15 8.5a5 5 0 0 1 0 7l1.2 1.2a6.7 6.7 0 0 0 0-9.4z"/></svg>
+        <input id="volume" type="range" min="0" max="100" value="100" aria-label="Volume">
+      </label>
+    </div>
+  </footer>
+</aside>
+</body>
+</html>
