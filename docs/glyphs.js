@@ -10,6 +10,7 @@ const ROOM_WORDS = {
   night_drive: ['slow', 'night', 'drive', 'rain', 'signal', 'late', 'road', 'neon', 'glow', 'home', 'call', 'red'],
   let_it_happen: ['around', 'loop', 'current', 'drift', 'flow', 'slow', 'low', 'hum', 'again', 'round', 'tide', 'wave'],
   liquid_chrome: ['chrome', 'liquid', 'mirror', 'melt', 'disco', 'light', 'very', 'slow', 'around', 'again', 'loop', 'glow'],
+  warehouse: ['bass', 'sub', 'system', 'warehouse', 'strobe', 'smoke', 'red', 'loud', 'floor', 'booth', 'wheel', 'again'],
 };
 const WORD_ROWS = 24;
 const WORD_MAX = 11;
@@ -77,7 +78,8 @@ precision highp float;
 uniform sampler2D uAtlas, uWords;
 uniform float uTime, uRoom, uBeat, uKick, uDip, uFidget;
 uniform vec3 uMoon, uDim, uDay, uDay2, uLampLight, uAmpLight, uNeon, uKey;
-uniform float uLampReach;
+uniform float uLampReach, uFlash;
+uniform vec3 uWash, uWash2;
 uniform highp sampler2D uShade;
 uniform mat4 uShadeM;
 
@@ -141,6 +143,7 @@ vec3 light(vec3 P, vec3 N) {
   vec3 a = vec3(-.35, .28, -1.12) - P;
   float ad = dot(a, a);
   c += uAmpLight * (.4 + .6 * max(dot(N, a) / sqrt(ad), 0.)) / (1. + 7. * ad) * (.55 + .45 * uBeat) * mix(.45, 1., uRoom);
+  c += (uFlash * vec3(.95, .92, .88) + mix(uWash, uWash2, smoothstep(-.75, .75, P.x)) * 2.2) * (.35 + .65 * max(N.y, .6 * N.z)) / (1. + .35 * dot(P, P));
   return c * mix(1., .34, smoothstep(2.5, 6., length(P.xz * vec2(1., .5))));
 }
 

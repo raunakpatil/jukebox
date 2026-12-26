@@ -34,5 +34,17 @@
     "end": 369.2,
     "uploader": "The2005channel",
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg/600x600bb.jpg"
+  },
+  {
+    "title": "Rumble",
+    "artist": "Skrillex, Fred again.. & Flowdan",
+    "scene": "warehouse",
+    "soundcloud": "https://soundcloud.com/skrillex/skrillex-fred-again-flowdan-rumble",
+    "bpm": 140,
+    "kick": 0.035,
+    "drums": 6.892,
+    "drops": [[20.606, 34.32], [48.035, 61.749], [75.463, 89.178], [109.749, 114.892], [116.606, 130.32]],
+    "uploader": "Skrillex",
+    "cover": "https://i1.sndcdn.com/artworks-q0XxLlBsCYjl1zkD-Xx96IA-t500x500.jpg"
   }
 ]

@@ -4,6 +4,7 @@ import { Sleeve } from './sleeve.js';
 import * as night from './night_drive.js';
 import * as tide from './let_it_happen.js';
 import * as chrome from './liquid_chrome.js';
+import * as house from './warehouse.js';
 
 const $ = (s) => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18,7 +19,7 @@ const el = {
 };
 
 // Which visuals go with which record.
-const acts = { night_drive: night, let_it_happen: tide, liquid_chrome: chrome };
+const acts = { night_drive: night, let_it_happen: tide, liquid_chrome: chrome, warehouse: house };
 const act = () => acts[songs[current]?.scene] ?? night;
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -521,7 +522,7 @@ async function begin() {
   fill(el.seek);
   try {
     const list = await (await fetch('songs.json', { cache: 'no-cache' })).json();
-    songs = list.map((s) => ({ bpm: 100, kick: 0, drums: 0, rests: [], shift: 0, scene: 'night_drive', ...s, ...source(s), cover: s.cover && new URL(s.cover, document.baseURI).href })).filter((s) => {
+    songs = list.map((s) => ({ bpm: 100, kick: 0, drums: 0, rests: [], drops: [], shift: 0, scene: 'night_drive', ...s, ...source(s), cover: s.cover && new URL(s.cover, document.baseURI).href })).filter((s) => {
       if (!s.link) console.warn(`songs.json: "${s.title}" has no SoundCloud or YouTube link the jukebox can read.`);
       return s.link && s.title;
     });
