@@ -98,5 +98,17 @@
     "uploader": "Hamada Ebrahim",
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/ed/9b/75/ed9b75fd-e5af-64aa-1452-4c5390a6991b/5099706321323.jpg/600x600bb.jpg",
     "credit": { "text": "Ship model: Union (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/rms-titanic-f0a6aa63294f45a2bf330c28502b2b67" }
+  },
+  {
+    "title": "See You Again",
+    "artist": "Wiz Khalifa ft. Charlie Puth",
+    "scene": "long_drive",
+    "soundcloud": "https://soundcloud.com/kurniawan-ardi-kusuma-effendy/128a",
+    "bpm": 79.77,
+    "kick": 0.61,
+    "drums": 44.99,
+    "uploader": "Kurniawan Effendy",
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/e6/8a/68/e68a688e-129e-cb9d-938f-bc3ee37059ae/075679930910.jpg/600x600bb.jpg",
+    "credit": { "text": "Charger model: kevin (sohyalebret). Eclipse model: DRIVER-FIRE (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/ff-8-dominic-torettos-ice-dodge-charger-ffb8bead6c2642bbbd02a71b0b19e5b9" }
   }
 ]

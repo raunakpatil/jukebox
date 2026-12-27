@@ -69,3 +69,27 @@ Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
 https://creativecommons.org/licenses/by/4.0/
 
 Changes: repacked; new steel, glass and lights painted on in the shader.
+
+
+charger.bin
+
+Based on "F&F 8 | Dominic Toretto's ICE DODGE CHARGER" by kevin (sohyalebret)
+https://sketchfab.com/3d-models/ff-8-dominic-torettos-ice-dodge-charger-ffb8bead6c2642bbbd02a71b0b19e5b9
+
+Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: simplified from 371 thousand triangles to 25 thousand; interior
+removed; shadows baked in; new steel and lights painted on in the shader.
+
+
+eclipse.bin and eclipse.jpg
+
+Based on "Mitsubishi Eclipse From F&F" by DRIVER-FIRE
+https://sketchfab.com/3d-models/mitsubishi-eclipse-from-ff-72f24781cf0e4672a39c2603352eebcb
+
+Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: simplified from 240 thousand triangles to 25 thousand; interior,
+engine and sponsor names removed; paint laid flat on one sheet; shadows baked in.

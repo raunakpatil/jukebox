@@ -124,7 +124,7 @@ export const STORIES = [
     ground: { a: [0.10, 0.02, 0.16], b: [0.95, 0.50, 0.20], c: [0.50, 0.90, 1.0], petals: 28, flow: 0.60, wind: 0, water: 0.2, wave: 0.012, bed: 1 },
     sky: [[1.0, 0.50, 0.20], [0.60, 0.25, 0.95]], hue: 0.12, dust: ['galaxy', 0.8], lamps: 1,
     cast: {
-      ...Object.fromEntries(['shiva', 'lakshmi', 'hanuman', 'vishnu', 'ganesha', 'durga', 'vishvarupa'].map((who, i) => [who, { size: { shiva: 0.58, vishnu: 0.58 }[who] ?? 0.49, ...ring(i, 7) }])),
+      ...Object.fromEntries(['shiva', 'lakshmi', 'hanuman', 'vishnu', 'ganesha', 'durga', 'vishvarupa'].map((who, i) => [who, { size: { shiva: 0.58, vishnu: 0.58 }[who] ?? 0.49, ...ring(i, 7), ...(who === 'hanuman' ? { y: 0.25, tip: 0.06 } : {}) }])), // everybody stands, except the one who is flying
     },
   },
 ];

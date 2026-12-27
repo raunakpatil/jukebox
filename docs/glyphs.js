@@ -13,6 +13,7 @@ const ROOM_WORDS = {
   warehouse: ['bass', 'sub', 'system', 'warehouse', 'strobe', 'smoke', 'red', 'loud', 'floor', 'booth', 'wheel', 'again'],
   star_panther: ['stars', 'night', 'gold', 'prowl', 'quiet', 'paw', 'moon', 'lake', 'eyes', 'orbit', 'leap', 'dark'],
   yugas: ['karma', 'lila', 'maya', 'yuga', 'lotus', 'conch', 'arrow', 'river', 'fire', 'child', 'rama', 'dream'],
+  long_drive: ['road', 'home', 'friend', 'miles', 'again', 'hills', 'gold', 'turn', 'far', 'dust', 'west', 'slow'],
   night_crossing: ['ocean', 'night', 'letter', 'star', 'far', 'harbour', 'lantern', 'deep', 'north', 'wave', 'heart', 'still'],
   grand_prix: ['pole', 'apex', 'grid', 'pit', 'slicks', 'flag', 'lap', 'box', 'push', 'podium', 'turn', 'fast'],
   home: ['home', 'listen', 'vinyl', 'needle', 'groove', 'coffee', 'plant', 'wood', 'sunday', 'warm', 'quiet', 'record'],
