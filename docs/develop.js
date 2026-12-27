@@ -93,9 +93,10 @@ export class Darkroom {
     gl.setRenderTarget(this.frame);
     gl.clear();
     gl.render(scene, camera);
+    const frame = this.after?.(this.frame) ?? this.frame; // somebody may want to do something to it first
     const auto = gl.autoClear;
     gl.autoClear = false;
-    this.run(this.bright, this.frame, steps[0]);
+    this.run(this.bright, frame, steps[0]);
     for (let i = 1; i < LEVELS; i++) this.run(this.down, steps[i - 1], steps[i]);
     for (let i = LEVELS - 1; i > 0; i--) this.run(this.up, steps[i], steps[i - 1]);
     const p = this.print.uniforms;
@@ -113,7 +114,7 @@ export class Darkroom {
       this.memory.reverse();
       this.fresh = true;
     } else this.fresh = false;
-    this.run(this.print, this.frame, null);
+    this.run(this.print, frame, null);
     gl.autoClear = auto;
   }
 }

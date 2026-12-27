@@ -11,6 +11,7 @@ import * as race from './grand_prix.js';
 import * as tale from './yugas.js';
 import * as sail from './night_crossing.js';
 import * as roam from './long_drive.js';
+import * as nights from './the_nights.js';
 import { ROUND as AT_HOME } from './home.js';
 
 const $ = (s) => document.querySelector(s);
@@ -26,7 +27,7 @@ const el = {
 };
 
 // Which visuals go with which record.
-const acts = { night_drive: night, let_it_happen: tide, liquid_chrome: chrome, warehouse: house, star_panther: cat, grand_prix: race, yugas: tale, night_crossing: sail, long_drive: roam };
+const acts = { night_drive: night, let_it_happen: tide, liquid_chrome: chrome, warehouse: house, star_panther: cat, grand_prix: race, yugas: tale, night_crossing: sail, long_drive: roam, the_nights: nights };
 const act = () => acts[songs[current]?.scene] ?? night;
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -616,7 +617,7 @@ async function begin() {
     put(songs[current], false);
     warmUp(songs);
     setTimeout(() => crackle.ready(), 1500);
-    setTimeout(() => scene?.circuit.warm().then(() => scene.lila.warm()).then(() => scene.crossing.warm()).then(() => scene.hills.warm()), 2600);
+    setTimeout(() => scene?.circuit.warm().then(() => scene.lila.warm()).then(() => scene.crossing.warm()).then(() => scene.hills.warm()).then(() => scene.nights.warm()), 2600);
   }
   document.body.classList.add('lit');
   requestAnimationFrame(frame);

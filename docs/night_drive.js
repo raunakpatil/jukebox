@@ -102,10 +102,9 @@ export const melted = (s, bye) => 1.9 * ease(...OPEN, s) ** 1.4 * (1 - ease(3.4,
 export const roomlight = (s, bye) => ease(3, 6.2, s) * (1 - ease(3.2, 5.4, bye));
 
 
-// There is one house. Somebody is waiting up.
+// There is one house, and it is a church. The light is always on.
 export const house = (s, bye) => ease(4.3, 5.1, s) * (1 - ease(3, 3.7, bye));
 export const porchlight = (s, bye) => ease(4.9, 5.8, s) * (1 - ease(1.6, 2, bye));
-export const someone = (s, bye) => ease(20, 21, s) * (1 - ease(1.6, 2.2, bye));
 
 
 // In out of the dark once, and on the road until the last note.

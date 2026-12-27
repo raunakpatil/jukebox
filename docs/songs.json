@@ -34,7 +34,8 @@
     "rests": [[91.08, 101.165], [141.495, 171.74], [212.07, 232.235], [302.81, 322.975], [363.3, 380]],
     "end": 369.2,
     "uploader": "The2005channel",
-    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg/600x600bb.jpg"
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg/600x600bb.jpg",
+    "credit": { "text": "Helmets model: Alucard2077 (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/daft-punk-helmets-high-poly-66092e7bf81c405fa797605c3c71f4b0" }
   },
   {
     "title": "Rumble",
@@ -110,5 +111,17 @@
     "uploader": "Kurniawan Effendy",
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/e6/8a/68/e68a688e-129e-cb9d-938f-bc3ee37059ae/075679930910.jpg/600x600bb.jpg",
     "credit": { "text": "Charger model: kevin (sohyalebret). Eclipse model: DRIVER-FIRE (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/ff-8-dominic-torettos-ice-dodge-charger-ffb8bead6c2642bbbd02a71b0b19e5b9" }
+  },
+  {
+    "title": "The Nights",
+    "artist": "Avicii",
+    "scene": "the_nights",
+    "soundcloud": "https://soundcloud.com/adolfo-ayala-alen/avicii-the-nights",
+    "bpm": 130.64,
+    "kick": 0.21,
+    "drums": 45.68,
+    "uploader": "Adolfo Ayala Alen",
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/35/4d/a0/354da058-972b-dcf9-feec-609895ba8cb2/14UMGIM56567.rgb.jpg/600x600bb.jpg",
+    "credit": { "text": "Person model: skeyo (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/person-1d6f1156c1504b3499a2fcff713cff08" }
   }
 ]

@@ -26,22 +26,22 @@ export const melted = (s, bye) => ease(1.5, 4.6, s) * (1 - ease(1.5, 3.7, bye));
 
 // THE SHOW. Sixteen beats each, and never the same thing twice.
 // What stands there, which world it mirrors, and what the floor is doing.
-export const FORMS = ['column', 'drop', 'halo', 'braid', 'school', 'disco', 'pyramid', 'skyline', 'bloom', 'knot', 'gyro', 'heart', 'crown'];
+export const FORMS = ['column', 'drop', 'halo', 'braid', 'school', 'disco', 'pyramid', 'skyline', 'bloom', 'knot', 'gyro', 'heart', 'crown', 'helmet'];
 export const FLOORS = ['mirror', 'stars', 'rings', 'grid', 'tiles', 'spots'];
 export const SHOW = [
   // the pads. Something wakes up
-  ['drop', 'night', 'mirror'], ['halo', 'night', 'stars'], ['bloom', 'dawn', 'mirror'], ['gyro', 'dawn', 'stars'], ['heart', 'rose', 'rings'],
+  ['drop', 'night', 'mirror'], ['helmet', 'night', 'stars'], ['bloom', 'dawn', 'mirror'], ['gyro', 'dawn', 'stars'], ['heart', 'rose', 'rings'],
   // the drums
-  ['disco', 'violet', 'tiles'], ['pyramid', 'violet', 'grid'], ['knot', 'gold', 'rings'], ['skyline', 'gold', 'tiles'],
+  ['helmet', 'violet', 'tiles'], ['disco', 'violet', 'grid'], ['knot', 'gold', 'rings'], ['skyline', 'gold', 'tiles'],
   ['school', 'ice', 'stars'],                                                   // a breath
-  ['crown', 'ice', 'tiles'], ['column', 'rose', 'rings'], ['braid', 'rose', 'grid'], ['disco', 'gold', 'spots'],
+  ['helmet', 'ice', 'tiles'], ['column', 'rose', 'rings'], ['braid', 'rose', 'grid'], ['disco', 'gold', 'spots'],
   ['halo', 'emerald', 'mirror'], ['bloom', 'emerald', 'stars'], ['drop', 'violet', 'spots'], // a long breath
-  ['skyline', 'night', 'grid'], ['knot', 'night', 'tiles'], ['pyramid', 'rose', 'rings'], ['crown', 'gold', 'spots'],
+  ['helmet', 'night', 'grid'], ['knot', 'night', 'tiles'], ['pyramid', 'rose', 'rings'], ['crown', 'gold', 'spots'],
   ['heart', 'dawn', 'mirror'], ['gyro', 'ice', 'stars'],                        // another
-  ['disco', 'rose', 'spots'], ['column', 'emerald', 'grid'], ['skyline', 'ice', 'rings'], ['braid', 'gold', 'tiles'],
+  ['helmet', 'rose', 'spots'], ['column', 'emerald', 'grid'], ['skyline', 'ice', 'rings'], ['braid', 'gold', 'tiles'],
   ['pyramid', 'night', 'grid'], ['knot', 'violet', 'spots'], ['crown', 'rose', 'tiles'],
   ['school', 'emerald', 'stars'], ['bloom', 'violet', 'mirror'],                // the last one
-  ['disco', 'night', 'tiles'], ['gyro', 'rose', 'rings'], ['skyline', 'violet', 'spots'], ['heart', 'gold', 'grid'],
+  ['helmet', 'night', 'tiles'], ['disco', 'rose', 'rings'], ['skyline', 'violet', 'spots'], ['helmet', 'gold', 'grid'],
 ];
 const beatsIn = (song, seconds) => ((seconds - song.kick) * song.bpm) / 60;
 export function becoming(song, seconds) {
@@ -50,6 +50,33 @@ export function becoming(song, seconds) {
   const [was, is] = [SHOW[Math.max(0, n - 1)], SHOW[n]];
   const beats = (at - n) * 16;
   return { n, was, is, from: FORMS.indexOf(was[0]), to: FORMS.indexOf(is[0]), mix: n ? ease(0, 1.6, beats) : 1, tide: n ? ease(0, 5, beats) : 1 };
+}
+
+
+// ONE HEAD AT A TIME. Silver has the first eight beats, then it melts, and what sets again is gold.
+// mood: 0 the lamps dance, 1 they say something, 2 a heart.
+export function helmet(n, beats, kick) {
+  const b = beats - n * 16;                                   // how long this has been going on
+  const way = { 1: 0, 5: 1, 10: 2, 17: 3, 23: 4, 32: 1, 35: 5 }[n] ?? 1;
+  const who = b < 8 ? 0 : 1;
+  const solid = b < 8 ? 1 - ease(7.3, 8, b) : ease(8, 8.9, b); // the change
+  const c = b - who * 8;
+  const nod = Math.cos(beats * Math.PI);                      // down on one, up on two
+  const p = { who, solid, y: 0.74 + 0.018 * Math.sin(beats * Math.PI / 4), yaw: 0.10 * Math.sin(b * Math.PI / 8), pitch: -0.14 + 0.09 * nod, roll: 0, awake: 0.85 + 0.35 * kick, mood: 0 };
+  if (way === 0) {                                            // somebody is waking up
+    const look = who ? 1 : ease(2.5, 5, b);
+    Object.assign(p, { yaw: -0.95 * (1 - look), pitch: 0.24 - 0.38 * look + 0.03 * nod, awake: who ? 1 : ease(4, 5.4, b), mood: 1 });
+  } else if (way === 2) {                                     // both sides of it, please
+    Object.assign(p, { yaw: 1.05 * Math.sin(c * Math.PI / 4) * (who ? -1 : 1), pitch: -0.12 + 0.06 * nod });
+  } else if (way === 3) {                                     // all the way round
+    Object.assign(p, { yaw: Math.PI * 2 * ease(1, 7, c) * (who ? -1 : 1), pitch: -0.13 + 0.05 * nod });
+  } else if (way === 4) {                                     // one to the left, one to the right
+    const s = Math.sin(beats * Math.PI / 2);
+    Object.assign(p, { yaw: 0.34 * s, roll: -0.15 * s, pitch: -0.14 + 0.05 * nod });
+  } else if (way === 5) {                                     // the last one says it plainly
+    Object.assign(p, { mood: who ? 2 : 1, pitch: -0.14 + 0.05 * nod });
+  }
+  return p;
 }
 
 
@@ -207,6 +234,10 @@ float heart(vec3 p, float t, float beat) {    // it does what hearts do
   p.y -= .92; p.xz = turned(p.xz, .55 * t); p /= .0385 * (1. + .07 * beat);
   p.y = 4. + 1.2 * p.y - abs(p.x) * sqrt(max((20. - abs(p.x)) / 15., 0.)); p.z *= 2. - p.y / 15.;
   return (length(p) - 10.) * .0385 * .42;
+}
+
+float helmet(vec3 p, float t, float beat) {   // the metal runs together here, and then it is a helmet
+  return (length(p - vec3(0., uHead.x, .02)) - uHead.y) * .9;
 }
 
 float crown(vec3 p, float t, float beat) {    // the moment after a drop lands

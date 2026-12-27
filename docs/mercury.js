@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { TEXT } from './glyphs.js';
 import * as chrome from './liquid_chrome.js';
+import { Helmets } from './helmets.js';
 
 const TAU = Math.PI * 2;
 const POOL = 0.0085;
@@ -16,6 +17,7 @@ precision highp float;
 uniform vec3 uTint3, uSky3[6];
 uniform float uClock, uUp, uBeat3, uMix, uFit, uDisco;
 uniform vec2 uLean;       // it is drawn to you
+uniform vec2 uHead;       // how high the helmet is, and how much of it is still liquid
 ${chrome.METAL.slice(0, chrome.METAL.indexOf('float column'))}
 //SHAPES
 float map(vec3 p) {
@@ -254,6 +256,7 @@ export class Mercury {
     const target = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
     this.metal = target();
     this.mirror = target();
+    this.mirror.depthBuffer = true; // two heads, and one of them is in front
     this.world = {
       uTint3: { value: new THREE.Vector3(1, 1, 1) },
       uClock: { value: 0 },
@@ -263,6 +266,7 @@ export class Mercury {
       uFit: { value: 1 },
       uLean: { value: new THREE.Vector2(0, 0) },
       uDisco: { value: 0 },
+      uHead: { value: new THREE.Vector2(0.80, 0) },
       uSky3: { value: chrome.WORLDS.night.map((c) => new THREE.Vector3(...c)) },
     };
     const box = new THREE.BoxGeometry(BOX[0] * 2, BOX[1], BOX[2] * 2).translate(0, BOX[1] / 2, 0);
@@ -350,6 +354,7 @@ export class Mercury {
     this.drops.renderOrder = 5.5;
     this.drops.visible = false;
     scene.add(this.drops);
+    this.robots = new Helmets(scene, shared, this.world, world('disco', 'disco'), show, this.laid.material.uniforms.uCellPx);
     this.washes = [shared.uWash.value, shared.uWash2.value];
     this.laid.renderOrder = 5;
     this.pool.renderOrder = 1;
@@ -427,7 +432,8 @@ export class Mercury {
     const here = 1 - ease01(away);
     const up = on ? chrome.standing(song, time, bye, resumed) * here : 0;
     this.laid.visible = on && up > 0.02;
-    if (!on) return;
+    if (!on) { if (this.robots.on) this.robots.step({ cast: 0, up: 0 }); return; }
+    if (time > 0) this.robots.fetch((r) => Promise.all([...r.two.map((t) => this.gl.compileAsync(t.a, this.camera, r.scene)), this.gl.compileAsync(r.mirrored, this.camera)]));
     const w = this.world;
     const u = this.look.uniforms;
     const clock = calm ? time * 0.4 : time;
@@ -455,6 +461,9 @@ export class Mercury {
     const quiet = time < song.drums || song.rests.some(([a, b]) => time > a && time < b);
     const every = quiet ? 4 : 1;
     u.uBeats3.value = Math.max(0, at);
+    const cast = (is[0] === 'helmet' ? w.uMix.value : 0) + (was[0] === 'helmet' ? 1 - w.uMix.value : 0);
+    const late = !this.held; // the next shape is not ready: whoever was there stays
+    this.robots.step({ n: is[0] === 'helmet' && !late ? moment : moment - 1, beats: Math.max(0, at), cast: late ? (was[0] === 'helmet' ? 1 : 0) : moment ? cast : 0, up, fit, kick, calm });
     const bar = Math.max(0, Math.floor(at / 4));
     this.calmly = (this.calmly ?? 1) + ((quiet ? 1 : 0) - (this.calmly ?? 1)) * 0.03;
     this.spray.value.set((at - bar * 4) * beat, quiet || at < 0 ? 0 : up, this.calmly * up, bar);
@@ -484,6 +493,7 @@ export class Mercury {
     this.gl.render(this.first, this.camera);
     this.wipe(this.mirror);
     this.gl.render(this.second, this.camera);
+    if (this.robots.on) { this.gl.autoClear = false; this.gl.render(this.robots.mirrored, this.camera); this.gl.autoClear = true; }
     this.gl.setRenderTarget(null);
     this.gl.setClearColor(0x05040a, 1);
   }

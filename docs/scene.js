@@ -11,6 +11,7 @@ import { Circuit } from './circuit.js';
 import { Lila } from './lila.js';
 import { Crossing } from './liner.js';
 import { Hills } from './hills.js';
+import { Wild } from './wild.js';
 import { Equalizer } from './equalizer.js';
 import { unpack } from './unpack.js';
 import { Shade, KEY } from './shade.js';
@@ -21,7 +22,7 @@ import { Touch } from './touch.js';
 THREE.ColorManagement.enabled = false;
 const { clamp, ease } = night;
 const TAU = Math.PI * 2;
-const PALETTES = ['night_drive', 'let_it_happen', 'liquid_chrome', 'warehouse', 'star_panther', 'home', 'grand_prix', 'yugas', 'night_crossing', 'long_drive']; // the order colours are listed in below
+const PALETTES = ['night_drive', 'let_it_happen', 'liquid_chrome', 'warehouse', 'star_panther', 'home', 'grand_prix', 'yugas', 'night_crossing', 'long_drive', 'the_nights']; // the order colours are listed in below
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // The shot. Measured off a 1080-wide frame: FOCAL is pixels per unit of tangent, (540, 715) the optical centre.
@@ -89,7 +90,16 @@ function golden([r, g, b]) {
   const k = clamp((vivid - 0.5) / 0.3);
   return [1.18 * l + (1.0 * m - 1.18 * l) * k, 0.88 * l + (0.52 * m - 0.88 * l) * k, 0.60 * l + (0.16 * m - 0.60 * l) * k];
 }
-const GRADE = { long_drive: golden, night_crossing: offshore, yugas: dreaming, warehouse: infrared, star_panther: moonlit, home: natural, grand_prix: carbon };
+// The nights: the sky an hour before the sun, and a fire that is still going.
+function daybreak([r, g, b]) {
+  const m = Math.max(r, g, b);
+  const l = 0.3 * r + 0.5 * g + 0.2 * b;
+  const vivid = (m - Math.min(r, g, b)) / (m || 1);
+  if (vivid < 0.15) return [r, g, b];
+  const k = clamp((vivid - 0.5) / 0.3);
+  return [1.08 * l + (1.0 * m - 1.08 * l) * k, 0.80 * l + (0.50 * m - 0.80 * l) * k, 0.92 * l + (0.20 * m - 0.92 * l) * k];
+}
+const GRADE = { the_nights: daybreak, long_drive: golden, night_crossing: offshore, yugas: dreaming, warehouse: infrared, star_panther: moonlit, home: natural, grand_prix: carbon };
 const HOME = PALETTES.indexOf('home');
 const SPINES = {
   warehouse: { back: ['#4a120c'], small: '#ffbea0', edge: '#240805' },
@@ -98,6 +108,7 @@ const SPINES = {
   yugas: { back: ['#3a1660'], small: '#ffd9a0', edge: '#1a0930' },
   night_crossing: { back: ['#0b2440'], small: '#ffe0ae', edge: '#051220' },
   long_drive: { back: ['#4a2a10'], small: '#ffd9a0', edge: '#1e1006' },
+  the_nights: { back: ['#3a1c28'], small: '#ffd2a8', edge: '#1a0b12' },
   home: { back: SPINE, small: '#fff0d8', edge: '#2a1c12' },
   usual: { back: ['#2a1a55'], small: '#d6c4ff', edge: '#140b2b' },
 };
@@ -174,6 +185,7 @@ export class Scene {
     this.race = 0;
     this.dream = 0;
     this.deep = 0;
+    this.alive = 0;
     this.far = 0;
     this.palette = HOME; // whose colours are up
     this.fade = 1;
@@ -259,6 +271,7 @@ export class Scene {
     this.lila = new Lila(this);
     this.crossing = new Crossing(this);
     this.hills = new Hills(this);
+    this.nights = new Wild(this);
     this.touch = new Touch(this);
     this.meters.forEach((m, i) => (m.uniforms.uPanel.value = this.circuit.panels[i].map));
     this.buildPost();
@@ -969,12 +982,6 @@ export class Scene {
     this.add(boxes([{ size: [0.0045, 0.074, 0.002], at: [0, 0.041, 0.0066] }, { size: [0.044, 0.0045, 0.002], at: [0, 0.054, 0.0066] }, { size: [0.0045, 0.074, 0.002], at: [0, 0.041, -0.0066] }, { size: [0.044, 0.0045, 0.002], at: [0, 0.054, -0.0066] }]), this.core, this.cross);
     this.crossGlow = [this.halo([1, 0.06, 0.03], 0.24, V(0, 0.050, 0), this.cross, 0), this.halo([1, 0.10, 0.05], 0.11, V(0, 0.054, 0), this.cross, 0)];
     this.crossPool = this.halo([1, 0.05, 0.03], 0.62, V(0, 0.16, 0), this.platter, 0);
-
-    this.figure = new THREE.Group();
-    const coat = new THREE.MeshBasicMaterial({ color: 0xd99a1c });
-    this.add(new THREE.CapsuleGeometry(0.0095, 0.026, 4, 10).translate(0, 0.024, 0), coat, this.figure);
-    this.add(new THREE.SphereGeometry(0.0085, 12, 8).translate(0, 0.055, 0), new THREE.MeshBasicMaterial({ color: 0xf2c25c }), this.figure);
-    this.platter.add(this.figure);
   }
 
   buildCar() {
@@ -1316,7 +1323,8 @@ export class Scene {
     const told = !home && song.scene === 'yugas';
     const sailing = !home && song.scene === 'night_crossing';
     const driving = !home && song.scene === 'long_drive';
-    const other = liquid || hot || loud || prowling || racing || told || sailing || driving;
+    const living = !home && song.scene === 'the_nights';
+    const other = liquid || hot || loud || prowling || racing || told || sailing || driving || living;
     const sec = other ? 0 : seconds;
     const bye = other ? 0 : after;
     // every colour in the room slides over to the new record's
@@ -1340,6 +1348,7 @@ export class Scene {
     this.dream = slide(this.dream, told);
     this.deep = slide(this.deep, sailing);
     this.far = slide(this.far, driving);
+    this.alive = slide(this.alive, living);
     this.rest = slide(this.rest, home);
     // the words on the walls and the front records come along a little at a time
     if (this.words && this.words.done < WORD_ROWS) {
@@ -1367,16 +1376,17 @@ export class Scene {
     const dream = ease(0, 1, this.dream);
     const deep = ease(0, 1, this.deep);
     const far_ = ease(0, 1, this.far);
-    u.uRoom.value = Math.max(this.wet.value, mood, heat, hall, wild, race, dream, deep, far_, ease(0, 1, this.rest));
-    this.floor.visible = Math.max(mood, heat, hall, wild, race, dream, deep, far_) < 0.995;
+    const alive = ease(0, 1, this.alive);
+    u.uRoom.value = Math.max(this.wet.value, mood, heat, hall, wild, race, dream, deep, far_, alive, ease(0, 1, this.rest));
+    this.floor.visible = Math.max(mood, heat, hall, wild, race, dream, deep, far_, alive) < 0.995;
     this.currents.step({ dt, resumed, bye: after, time: liquid ? time : -9, song, away, show: mood, moving: liquid && moving, turn: vinylTurn });
 
     // the arm, and where its needle is
     const swing = ARM_REST + (ARM_IN[0] + (ARM_IN[1] - ARM_IN[0]) * side) * arm;
     this.touch.step(dt, now);
     const [up_, wobble] = this.nudge ?? [0, 0];
-    this.over = far_;
-    this.arm.rotation.set(-0.075 * lift - up_ - 0.045 * far_ * (this.hills.here ?? 0) * (1 - lift), -swing, wobble);
+    this.over = Math.max(far_, alive);
+    this.arm.rotation.set(-0.075 * lift - up_ - 0.045 * Math.max(far_ * (this.hills.here ?? 0), alive * (this.nights.here ?? 0)) * (1 - lift), -swing, wobble);
     const reachTo = (a) => [PIVOT.x - Math.sin(a) * 1.19, -(PIVOT.z + Math.cos(a) * 1.19)];
     const tip = reachTo(swing);
     const groove = reachTo(ARM_IN[0] + (ARM_IN[1] - ARM_IN[0]) * side); // where the needle belongs, even once it has lifted
@@ -1390,6 +1400,7 @@ export class Scene {
     this.lila.step({ dt, on: told, s: seconds, bye: after, time, away: told ? away : 0, show: dream, turn: vinylTurn, kick, needle: groove });
     this.crossing.step({ dt, on: sailing, s: seconds, bye: after, time, away: sailing ? away : 0, show: deep, turn: vinylTurn, needle: groove });
     this.hills.step({ dt, on: driving, s: seconds, bye: after, time, away: driving ? away : 0, show: far_, turn: vinylTurn, needle: groove });
+    this.nights.step({ dt, on: living, s: seconds, bye: after, time, away: living ? away : 0, show: alive, turn: vinylTurn, kick, needle: groove });
     // the shelf hops along in eighths
     if (heat > 0) {
       const n = Math.floor(((time - song.kick) * song.bpm) / 30);
@@ -1486,11 +1497,6 @@ export class Scene {
     this.crossPool.material.opacity = 0.20 * hum * dip;
     this.spireMat.uniforms.uGlow.value.setRGB(0.62, 0.030, 0.025).multiplyScalar(0.05 + 0.95 * hum);
     this.roofMat.uniforms.uGlow.value.setRGB(0.16, 0.014, 0.014).multiplyScalar(hum);
-    const wait = night.someone(sec, bye) * here;
-    const wave = night.nearHome(sec) * engine; // hello, and goodbye
-    this.figure.visible = wait > 0.01;
-    this.figure.scale.setScalar(Math.max(0.01, wait));
-    this.figure.position.set(-0.03, 0.006 + 0.014 * wave * Math.abs(Math.sin(now * 7)), 0.115);
 
     // the amp
     this.meters.forEach((m, i) => {
@@ -1533,6 +1539,8 @@ export class Scene {
     this.panther.reflect();
     this.circuit.reflect();
     this.crossing.reflect();
+    this.nights.reflect();
+    this.darkroom.after = this.darkroom_;
     this.gl.setRenderTarget(this.mirror);
     this.gl.setClearColor(0x000000, 1);
     this.gl.clear();

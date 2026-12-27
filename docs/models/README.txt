@@ -93,3 +93,27 @@ https://creativecommons.org/licenses/by/4.0/
 
 Changes: simplified from 240 thousand triangles to 25 thousand; interior,
 engine and sponsor names removed; paint laid flat on one sheet; shadows baked in.
+
+
+hero.bin and hero.jpg
+
+Based on "Person" by skeyo
+https://sketchfab.com/3d-models/person-1d6f1156c1504b3499a2fcff713cff08
+
+Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: given joints so that he can move; helmets, goggles, diving gear, a
+parachute pack and bare feet added; clothes recoloured in the shader.
+
+
+helmets.bin
+
+Based on "Daft Punk helmets High Poly" by Alucard2077
+https://sketchfab.com/3d-models/daft-punk-helmets-high-poly-66092e7bf81c405fa797605c3c71f4b0
+
+Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: straightened and repacked; new chrome, gold, glass and lamps painted
+on in the shader.
