@@ -26,21 +26,21 @@ export const melted = (s, bye) => ease(1.5, 4.6, s) * (1 - ease(1.5, 3.7, bye));
 
 // THE SHOW. Sixteen beats each, and never the same thing twice.
 // What stands there, which world it mirrors, and what the floor is doing.
-export const FORMS = ['column', 'drop', 'halo', 'braid', 'school', 'disco', 'pyramid', 'skyline', 'bloom', 'knot', 'gyro', 'heart', 'crown', 'helmet'];
+export const FORMS = ['column', 'drop', 'halo', 'braid', 'school', 'disco', 'pyramid', 'skyline', 'knot', 'gyro', 'heart', 'crown', 'helmet'];
 export const FLOORS = ['mirror', 'stars', 'rings', 'grid', 'tiles', 'spots'];
 export const SHOW = [
   // the pads. Something wakes up
-  ['drop', 'night', 'mirror'], ['helmet', 'night', 'stars'], ['bloom', 'dawn', 'mirror'], ['gyro', 'dawn', 'stars'], ['heart', 'rose', 'rings'],
+  ['drop', 'night', 'mirror'], ['helmet', 'night', 'stars'], ['halo', 'dawn', 'mirror'], ['gyro', 'dawn', 'stars'], ['heart', 'rose', 'rings'],
   // the drums
   ['helmet', 'violet', 'tiles'], ['disco', 'violet', 'grid'], ['knot', 'gold', 'rings'], ['skyline', 'gold', 'tiles'],
   ['school', 'ice', 'stars'],                                                   // a breath
   ['helmet', 'ice', 'tiles'], ['column', 'rose', 'rings'], ['braid', 'rose', 'grid'], ['disco', 'gold', 'spots'],
-  ['halo', 'emerald', 'mirror'], ['bloom', 'emerald', 'stars'], ['drop', 'violet', 'spots'], // a long breath
+  ['halo', 'emerald', 'mirror'], ['knot', 'emerald', 'stars'], ['drop', 'violet', 'spots'], // a long breath
   ['helmet', 'night', 'grid'], ['knot', 'night', 'tiles'], ['pyramid', 'rose', 'rings'], ['crown', 'gold', 'spots'],
   ['heart', 'dawn', 'mirror'], ['gyro', 'ice', 'stars'],                        // another
   ['helmet', 'rose', 'spots'], ['column', 'emerald', 'grid'], ['skyline', 'ice', 'rings'], ['braid', 'gold', 'tiles'],
   ['pyramid', 'night', 'grid'], ['knot', 'violet', 'spots'], ['crown', 'rose', 'tiles'],
-  ['school', 'emerald', 'stars'], ['bloom', 'violet', 'mirror'],                // the last one
+  ['school', 'emerald', 'stars'], ['halo', 'violet', 'mirror'],                // the last one
   ['helmet', 'night', 'tiles'], ['disco', 'rose', 'rings'], ['skyline', 'violet', 'spots'], ['helmet', 'gold', 'grid'],
 ];
 const beatsIn = (song, seconds) => ((seconds - song.kick) * song.bpm) / 60;
@@ -200,19 +200,6 @@ float skyline(vec3 p, float t, float beat) {  // a city that is really a record
     d = min(d, length(max(q, 0.)) + min(max(max(q.x, q.y), q.z), 0.) - .020);
   }
   return d * .68;
-}
-
-float bloom(vec3 p, float t, float beat) {    // opens, thinks better of it, opens
-  p.y -= .52; float d = length(p - vec3(0., .16, 0.)) - .150 - .02 * beat;
-  float stem = max(length(p.xz) - .045, p.y);
-  for (int k = 0; k < 2; k++) {
-    float n = k == 0 ? 6. : 5., a = atan(p.z, p.x) + float(k) * .52 + .25 * t, s = 6.28318 / n;
-    a = mod(a + s * .5, s) - s * .5; float r = length(p.xz); vec3 q = vec3(r * cos(a), p.y, r * sin(a));
-    float open = (k == 0 ? .95 : .50) + .28 * sin(.75 * t) + .06 * beat;
-    q.xy = turned(q.xy, open - 1.5708); q.y -= .27;
-    vec3 e = q / vec3(.055, .30, .150); float m = length(e); d = melt(d, (m - 1.) * .055 * min(1. + m, 3.), .05);
-  }
-  return melt(d, stem, .06) * .60;
 }
 
 float knot(vec3 p, float t, float beat) {     // follow it with your finger
