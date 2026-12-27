@@ -15,6 +15,9 @@ const TYPES = {
   '.jpg': 'image/jpeg',
   '.ttf': 'font/ttf',
   '.txt': 'text/plain; charset=utf-8',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.webmanifest': 'application/manifest+json',
 };
 
 http

@@ -13,19 +13,22 @@
 <meta property="og:image" content="https://raunakpatil.com/jukebox/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A turntable at night with a small glowing city standing on the record.">
+<meta property="og:image:alt" content="A turntable with a small glowing city standing on the record, and a church in the middle of it.">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://raunakpatil.com/jukebox/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="fonts/DejaVuSansMono-Bold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preconnect" href="https://w.soundcloud.com">
-<link rel="stylesheet" href="style.css">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
-<script type="module" src="app.js"></script>
+<link rel="stylesheet" href="style.css?v=4d624b3462">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","./app.js":"./app.js?v=c5a7ebd064","./barrel.js":"./barrel.js?v=885bea91af","./circuit.js":"./circuit.js?v=64ab835a6d","./cloud.js":"./cloud.js?v=5a8ba00c15","./clouds.js":"./clouds.js?v=483f4336ac","./constellation.js":"./constellation.js?v=801a2d705b","./crackle.js":"./crackle.js?v=a17c6fce50","./currents.js":"./currents.js?v=c268d338f2","./days.js":"./days.js?v=31e153c017","./days2.js":"./days2.js?v=9286b37bfa","./desk.js":"./desk.js?v=ceedfb15c0","./develop.js":"./develop.js?v=e2cc8febe8","./dolphin.js":"./dolphin.js?v=11b830d81b","./drivers.js":"./drivers.js?v=b5524840de","./equalizer.js":"./equalizer.js?v=c117017356","./glyphs.js":"./glyphs.js?v=83ecaaf466","./gods.js":"./gods.js?v=f41b5fdde7","./grand_prix.js":"./grand_prix.js?v=16529b417f","./helmets.js":"./helmets.js?v=a800fc8974","./hero.js":"./hero.js?v=0afd3cb22d","./hills.js":"./hills.js?v=279b45ce47","./home.js":"./home.js?v=e8fe04bbd9","./kit.js":"./kit.js?v=7f92e4f70f","./let_it_happen.js":"./let_it_happen.js?v=b5ebc2d92d","./lila.js":"./lila.js?v=4cc53ffe62","./liner.js":"./liner.js?v=3a4d2ef455","./liquid_chrome.js":"./liquid_chrome.js?v=2fca1b4268","./long_drive.js":"./long_drive.js?v=e42d0f0359","./mercury.js":"./mercury.js?v=cb2684d4c0","./merge.js":"./merge.js?v=307c21c178","./night_crossing.js":"./night_crossing.js?v=e235d24f93","./night_drive.js":"./night_drive.js?v=57aafdcf4a","./optics.js":"./optics.js?v=8221548c02","./rave.js":"./rave.js?v=6515657c75","./rig.js":"./rig.js?v=92742212a8","./scene.js":"./scene.js?v=c0676ba2d0","./shade.js":"./shade.js?v=9f56b6e520","./sleeve.js":"./sleeve.js?v=c4fc87abc4","./sound.js":"./sound.js?v=03941a8c19","./star_panther.js":"./star_panther.js?v=f510714d6d","./the_nights.js":"./the_nights.js?v=808fe27424","./touch.js":"./touch.js?v=e9f282cef9","./tube.js":"./tube.js?v=0b2a73e3aa","./unpack.js":"./unpack.js?v=822881c9f0","./warehouse.js":"./warehouse.js?v=05c984f89c","./water.js":"./water.js?v=f43cea44fa","./wild.js":"./wild.js?v=eaf1acea56","./yugas.js":"./yugas.js?v=078723954c"}}</script>
+<script type="module" src="app.js?v=c5a7ebd064"></script>
 </head>
 <body data-scene="home">
 <main id="stage">
   <h1 class="unseen">Jukebox</h1>
-  <canvas id="scene" aria-label="A turntable at night. While a song plays, the record turns into a small city and a car drives home through it."></canvas>
+  <canvas id="scene" role="img" aria-label="A room with a turntable and a shelf of records."></canvas>
   <div id="tip" hidden></div>
   <a id="credit" target="_blank" rel="noopener" hidden></a>
 </main>
@@ -39,7 +42,7 @@
   </header>
 
   <section class="pick" aria-labelledby="pick">
-    <h2 id="pick">// pick a record</h2>
+    <h2 id="pick">// pick a record<span class="touch">: tap one on the shelf</span></h2>
     <ol id="songs"></ol>
   </section>
 
@@ -68,8 +71,11 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15 8.5a5 5 0 0 1 0 7l1.2 1.2a6.7 6.7 0 0 0 0-9.4z"/></svg>
         <input id="volume" type="range" min="0" max="100" value="100" aria-label="Volume">
       </label>
+      <button id="share" type="button" aria-label="Share this song" title="Share this song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.500 15.300a2.700 2.700 0 0 0-1.900.800l-6.700-3.700a3 3 0 0 0 0-.900l6.600-3.700a2.750 2.750 0 1 0-.900-1.700L8 9.800a2.750 2.750 0 1 0 0 4.300l6.700 3.800a2.750 2.750 0 1 0 2.800-2.600z"/></svg></button>
+      <button id="wide" type="button" aria-label="Full screen" aria-pressed="false" title="Full screen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5v2H6v3zM15 4h5v5h-2V6h-3zM18 15h2v5h-5v-2h3zM6 15v3h3v2H4v-5z"/></svg></button>
     </div>
   </footer>
 </aside>
+<noscript><p id="plain">The jukebox is drawn by JavaScript, and it is switched off in this browser.</p></noscript>
 </body>
 </html>

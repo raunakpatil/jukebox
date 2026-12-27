@@ -4,5 +4,5 @@
   "private": true,
   "type": "module",
   "description": "A jukebox. Everything the public sees is in docs/.",
-  "scripts": { "start": "node preview.js" }
+  "scripts": { "start": "node preview.js", "ready": "node tools/publish.mjs" }
 }

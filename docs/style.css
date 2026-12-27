@@ -92,6 +92,7 @@ svg { display: block; fill: currentColor; }
 #songs li:has([aria-current='true']) { background: var(--at); border-left-color: var(--edge); }
 #songs a { flex: 0 99999 auto; min-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 16px 6px 8px; font-size: 11px; color: var(--dim); text-decoration-color: var(--faint); text-underline-offset: 3px; }
 #songs a:hover, #from:hover { color: var(--text); }
+#songs .sent { border-left-color: var(--pink); background: #ec3d9a14; }
 #songs button {
   display: grid;
   grid-template-columns: 2.6ch minmax(0, auto) minmax(0, 1fr);
@@ -162,6 +163,10 @@ svg { display: block; fill: currentColor; }
 #now { margin-left: 8px; }
 .vol { display: flex; align-items: center; gap: 6px; margin-left: 8px; }
 .vol svg { width: 18px; }
+#wide svg, #share svg { width: 18px; }
+#share { margin-left: 4px; }
+.touch { display: none; }
+#plain { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 24px; background: var(--room); }
 input[type='range'] { --at: 0%; appearance: none; height: 28px; margin: 0; background: none; cursor: pointer; }
 #seek { flex: 1; min-width: 30px; margin: 0 6px; }
 #volume { width: 56px; }
@@ -210,10 +215,18 @@ input[type='range']:disabled { cursor: default; opacity: 0.5; }
     background: linear-gradient(90deg, var(--tv-edge) 18px, transparent 18px calc(100% - 18px), var(--tv-edge) calc(100% - 18px));
   }
   .pick { display: none; } /* previous and next, or a tap on the shelf, will do */
+  [data-scene='home'] .pick { display: block; height: auto; overflow: hidden; padding: 7px 0 0; } /* but somebody has to say so, once */
+  .pick #songs { display: none; }
+  .pick h2 { padding: 0 12px; font-size: 12px; color: var(--str); }
+  .touch { display: inline; }
+  .keys button { width: 38px; }
+  #seek { margin: 0 4px; }
+  #share { margin-left: 0; }
   #cloud { order: 3; }
   #panel > footer { order: 4; padding: 6px 14px max(6px, env(safe-area-inset-bottom)) 10px; }
 }
 @keyframes switch-on { from { opacity: 0; transform: translateY(-6px); } }
+@media (max-width: 480px) { #wide { display: none; } } /* upright, the slider needs the room more. On its side, it comes back */
 @media (max-width: 360px) { #fps { display: none; } }
 /* phones on their side: same thing, side by side */
 @media (max-height: 480px) and (min-aspect-ratio: 1 / 1) {
@@ -221,3 +234,17 @@ input[type='range']:disabled { cursor: default; opacity: 0.5; }
   #panel { height: auto; border-top: 0; border-left: 1px solid var(--line); }
 }
 @media (prefers-reduced-motion: reduce) { #scene, #lines, #sleeve, #cover, #songs li, .keys, #panel > footer { transition: none; } #tube { animation: none; } }
+
+/* just the record. Click it to pause, click the shelf for another. The only thing in the corner is the way out, and it leaves when you stop moving */
+body.cinema { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+body.cinema #panel { position: fixed; inset: 0 0 auto auto; z-index: 4; height: auto; border: 0; background: none; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
+body.cinema #panel > :not(footer, #cloud) { display: none; }
+body.cinema #panel > footer { padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 10px !important; border: 0; background: none; }
+body.cinema.cinema.cinema .keys { height: 40px; justify-content: flex-end; opacity: 1; visibility: visible; }
+body.cinema .keys > :not(#wide) { display: none; }
+body.cinema #wide { display: grid; opacity: 0.6; }
+body.cinema #wide:hover, body.cinema #wide:focus-visible { opacity: 1; }
+body.cinema #note { padding: 6px 10px; border-radius: 6px; background: #10121bd0; }
+body.cinema.awake #panel, body.cinema #panel:has(:focus-visible), body.cinema #panel:has(#note:not([hidden])), body.cinema #panel:has(#cloud.needed) { opacity: 1; pointer-events: auto; }
+body.cinema #panel:has(#cloud.needed) { width: min(420px, 100%); }
+body.cinema:not(.awake) #scene { cursor: none !important; }

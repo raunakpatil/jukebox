@@ -23,7 +23,7 @@ const { clamp, ease, LAND } = night;
 const el = {
   note: $('#note'), tip: $('#tip'), songs: $('#songs'), code: $('#code'), lines: $('#lines'),
   status: $('#status'), fps: $('#fps'), toggle: $('#toggle'), prev: $('#prev'), next: $('#next'), file: $('.file'),
-  seek: $('#seek'), now: $('#now'), total: $('#total'), volume: $('#volume'), from: $('#from'), credit: $('#credit'),
+  seek: $('#seek'), now: $('#now'), total: $('#total'), volume: $('#volume'), from: $('#from'), credit: $('#credit'), share: $('#share'), wide: $('#wide'),
 };
 
 // Which visuals go with which record.
@@ -37,6 +37,7 @@ let songs = [];
 let current = 0;
 let scene = null;
 let hover = -1;
+let sent = -1; // somebody sent you here for this one: it leans out of the shelf until you pick something
 
 // phase: parked → landing → on → goodnight → parked
 // Parked means nobody has picked anything, and the room is just a room.
@@ -122,6 +123,9 @@ function say(message) {
   el.note.hidden = !message;
 }
 
+// For anyone who is listening to the page instead of looking at it.
+const describe = (text) => canvas.setAttribute('aria-label', text);
+
 // Back to second zero without the record jumping under your eyes.
 function rewind() {
   show.s = 0;
@@ -162,6 +166,7 @@ function goHome() {
   sleeve.putAway();
   markCurrent(-1);
   document.title = 'Jukebox';
+  describe('A room with a turntable and a shelf of records.');
 }
 
 function putOn(index, play) {
@@ -174,11 +179,12 @@ function putOn(index, play) {
     scene?.putOn(song, index);
     sleeve.show(song);
     document.title = `${song.title} · Jukebox`;
+    describe(`${song.title}${song.artist ? `, ${song.artist}` : ''}. ${song.about ?? ''}`);
   } else goHome();
   el.from.href = song.link;
   el.from.textContent = song.from;
   el.from.setAttribute('aria-label', `${song.title} on ${song.from}`);
-  history.replaceState(null, '', index ? `#${slug(song.title)}` : location.pathname + location.search);
+  history.replaceState(null, '', index || play ? `#${slug(song.title)}` : location.pathname + location.search);
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: song.title, artist: song.artist ?? '', artwork: song.cover ? [{ src: song.cover }] : [] });
   refresh();
 }
@@ -195,6 +201,11 @@ function change(index, play) {
   clearTimeout(round.timer);
   Object.assign(round, { next: -1, auto: false });
   if (play) round.played.add(index);
+  if (play && sent >= 0) {
+    el.songs.children[sent].classList.remove('sent');
+    sent = -1;
+    $('.touch').textContent = ': tap one on the shelf';
+  }
   say('');
   if (play) crackle.wake();
   // Ask for the sound straight away, while the browser still counts this as your click.
@@ -244,7 +255,22 @@ function refresh() {
   el.toggle.dataset.playing = running;
   el.toggle.setAttribute('aria-label', running ? 'Pause' : 'Play');
   el.seek.disabled = !sound.duration();
+  stayAwake(running);
 }
+
+// A phone that falls asleep in the middle of a song misses the end of the story.
+let lamp = null;
+let asking = false;
+async function stayAwake(yes) {
+  if (!('wakeLock' in navigator) || asking) return;
+  if (!yes) { lamp?.release().catch(() => {}); lamp = null; return; }
+  if (lamp || document.hidden) return;
+  asking = true;
+  lamp = await navigator.wakeLock.request('screen').catch(() => null);
+  lamp?.addEventListener('release', () => (lamp = null));
+  asking = false;
+}
+document.addEventListener('visibilitychange', () => document.hidden || refresh());
 
 function markCurrent(index) {
   const { credit, video, scene: look = 'home' } = songs[index] ?? {};
@@ -288,11 +314,54 @@ function listSongs() {
 el.toggle.addEventListener('click', toggle);
 el.prev.addEventListener('click', previous);
 el.next.addEventListener('click', () => step(1));
-el.volume.addEventListener('input', () => {
-  sound.setVolume(Number(el.volume.value));
-  crackle.setVolume(Number(el.volume.value));
+let loud = 100; // what it goes back to after being silent
+function setVolume(v) {
+  el.volume.value = clamp(v / 100) * 100;
+  const now = Number(el.volume.value);
+  if (now) loud = now;
+  sound.setVolume(now);
+  crackle.setVolume(now);
   fill(el.volume);
+  try { localStorage.setItem('jukebox-volume', now); } catch { /* then it forgets, and that is all */ }
+}
+el.volume.addEventListener('input', () => setVolume(Number(el.volume.value)));
+
+// Send somebody this song. Every record has its own small page, so that the message shows its own picture.
+let told = 0;
+const whisper = (text, long = 2500) => { say(text); clearTimeout(told); told = setTimeout(() => el.note.textContent === text && say(''), long); };
+el.share.addEventListener('click', async () => {
+  const song = songs[current];
+  const url = new URL(`${slug(song.title)}/`, document.baseURI).href;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: `${song.title} · Jukebox`, url }).catch(() => {});
+  try {
+    await navigator.clipboard.writeText(url);
+    whisper(`Link to ${song.title} copied`);
+  } catch {
+    whisper(url, 12000); // not allowed to copy: there it is, to do it by hand
+  }
 });
+
+// Just the record, on the whole screen. Where a browser will not give us the whole screen, the whole page.
+let sleepy = 0;
+const stir = () => {
+  if (!document.body.classList.contains('cinema')) return;
+  document.body.classList.add('awake');
+  clearTimeout(sleepy);
+  sleepy = setTimeout(() => document.body.classList.remove('awake'), 2600);
+};
+function cinema(on) {
+  document.body.classList.toggle('cinema', on);
+  el.wide.setAttribute('aria-pressed', on);
+  el.wide.title = on ? 'Leave full screen (F or Esc)' : 'Full screen (F)';
+  if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (on) { el.wide.blur(); stir(); }
+  else document.body.classList.remove('awake');
+}
+const wide = () => cinema(!document.body.classList.contains('cinema'));
+el.wide.addEventListener('click', wide);
+document.addEventListener('fullscreenchange', () => document.fullscreenElement || cinema(false));
+for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, stir, { passive: true });
 el.seek.addEventListener('input', () => {
   show.dragging = true;
   el.now.textContent = clock((el.seek.value / 1000) * sound.duration());
@@ -312,6 +381,14 @@ addEventListener('keydown', (e) => {
     toggle();
   } else if (e.key === 'n') step(1);
   else if (e.key === 'p') previous();
+  else if (e.key === 'f') wide();
+  else if (e.key === 'Escape') cinema(false);
+  else if (e.key === 'm') setVolume(Number(el.volume.value) ? 0 : loud);
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && sound.duration() && show.want) seekTo(clamp((sound.time() + (e.key === 'ArrowRight' ? 10 : -10)) / sound.duration()) * sound.duration());
+  else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && show.want) {
+    e.preventDefault();
+    setVolume(Number(el.volume.value) + (e.key === 'ArrowUp' ? 10 : -10));
+  }
   else if ((e.key === '[' || e.key === ']') && songs[current]) {
     // Nudge the lights against the music. Put the number you like in songs.json as "shift".
     const song = songs[current];
@@ -368,7 +445,7 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 async function showCode(name) {
   if (el.file.textContent === `${name}.js` && lineCount) return;
   el.file.textContent = `${name}.js`;
-  pages[name] ??= fetch(`${name}.js`).then((r) => r.text());
+  pages[name] ??= fetch(import.meta.resolve?.(`./${name}.js`) ?? `${name}.js`).then((r) => r.text());
   el.code.classList.add('turning');
   const [source] = await Promise.all([pages[name].catch(() => ''), lineCount && wait(320)]).then(([text]) => [text.trimEnd().split(/\r?\n/)]);
   if (el.file.textContent !== `${name}.js`) return; // the record changed while we were reading
@@ -519,7 +596,7 @@ function frame(stamp) {
   show.vinyl = act().spin(show.s) + show.slip;
   if (song) scene?.draw({
     dt, now: stamp / 1000, s: show.s, bye: show.bye, arm: over, lift: show.lift, side: show.side, away: show.away,
-    vinylTurn: show.vinyl, kick, level: playing ? 0.36 + 0.6 * hit : 0, dip: show.dip, playing, hover, song, time: show.time, resumed: show.resumed,
+    vinylTurn: show.vinyl, kick, level: playing ? 0.36 + 0.6 * hit : 0, dip: show.dip, playing, hover: hover < 0 && show.phase === 'parked' ? sent : hover, song, time: show.time, resumed: show.resumed,
     home: show.phase === 'parked' && show.hold === null, moving: (show.phase === 'on' && playing) || show.phase === 'goodnight' || show.phase === 'leaving',
   });
   sleeve.frame(stamp, kick, playing);
@@ -580,10 +657,19 @@ function fit() {
   placeTv();
 }
 
+// Phones sometimes take the graphics card away from a page that was in the background, and give it back empty.
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  say('The picture dropped out. Bringing it back…');
+});
+canvas.addEventListener('webglcontextrestored', () => location.reload());
+
 // ------------------------------------------------------------------ switch it on
 
 async function begin() {
-  fill(el.volume);
+  let kept = null;
+  try { kept = localStorage.getItem('jukebox-volume'); } catch { /* a private window */ }
+  setVolume(Number(kept ?? 100) || 100); // never start silent: nobody would know why
   fill(el.seek);
   try {
     const list = await (await fetch('songs.json', { cache: 'no-cache' })).json();
@@ -614,6 +700,12 @@ async function begin() {
   if (songs.length) {
     const linked = songs.findIndex((s) => `#${slug(s.title)}` === decodeURIComponent(location.hash));
     putOn(Math.max(0, linked), false);
+    sent = linked;
+    if (linked >= 0) {
+      $('.touch').textContent = `: tap ${songs[linked].title} on the shelf`;
+      el.songs.children[linked].scrollIntoView({ block: 'nearest' });
+      el.songs.children[linked].classList.add('sent');
+    }
     put(songs[current], false);
     warmUp(songs);
     setTimeout(() => crackle.ready(), 1500);
