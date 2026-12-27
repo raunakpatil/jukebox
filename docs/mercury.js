@@ -7,25 +7,25 @@ import * as chrome from './liquid_chrome.js';
 const TAU = Math.PI * 2;
 const POOL = 0.0085;
 const BOX = [0.68, 1.62, 0.68];
-const forms = chrome.FORMS;
+// Only the two shapes this moment needs. All of them at once would keep the graphics card busy for half a minute.
+const shape = (f) => { const i = chrome.METAL.indexOf(`float ${f}(`); return chrome.METAL.slice(i, chrome.METAL.indexOf('\n}', i) + 2); };
+const world = (from, to) => WORLD.replace('//SHAPES', `${[...new Set([from, to])].map(shape).join('\n')}\n#define TO ${to}\n#define FROM ${from}${from === to ? '\n#define ONE' : ''}`);
 
 const WORLD = /* glsl */ `
 precision highp float;
-uniform vec3 uTint3;
-uniform float uClock, uUp, uBeat3, uMix, uFit;
+uniform vec3 uTint3, uSky3[6];
+uniform float uClock, uUp, uBeat3, uMix, uFit, uDisco;
 uniform vec2 uLean;       // it is drawn to you
-uniform int uFrom, uTo;
-${chrome.METAL}
-float form(int i, vec3 p) {
-  ${forms.map((f, i) => `if (i == ${i}) return ${f}(p, uClock, uBeat3);`).join('\n  ')}
-  return 9.;
-}
+${chrome.METAL.slice(0, chrome.METAL.indexOf('float column'))}
+//SHAPES
 float map(vec3 p) {
   vec3 q = vec3(p.x, p.y / uFit + (1. - uUp) * 1.75, p.z);
   q.xz /= uFit;
   q.xz -= uLean * clamp(q.y, 0., 1.4);
-  float d = form(uTo, q);
-  if (uMix < .999) d = mix(form(uFrom, q), d, uMix);
+  float d = TO(q, uClock, uBeat3);
+#ifndef ONE
+  if (uMix < .999) d = mix(FROM(q, uClock, uBeat3), d, uMix);
+#endif
   d *= uFit;
   return melt(d, p.y, .15); // it drags a skirt of the pool up with it
 }
@@ -40,22 +40,32 @@ float soft(vec2 p) { // slow clouds
 vec3 around(vec3 m) {
   float up = m.y;
   float cloud = smoothstep(.30, .72, soft(m.xz * 2.1 + vec2(uClock * .10, 0.)));
-  vec3 sky = mix(vec3(.10, .13, .42), vec3(.90, .94, 1.), cloud);
-  sky = mix(sky, vec3(.62, .20, .72), .45 * smoothstep(.2, .9, -m.x) * (1. - cloud * .6));
-  sky = mix(sky, vec3(.18, .74, .82), .45 * smoothstep(.2, .9, m.x) * (1. - cloud * .6));
-  vec3 dusk = mix(vec3(.17, .045, .13), vec3(.70, .22, .21), smoothstep(-.52, -.04, up));
-  vec3 pool = mix(vec3(.13, .15, .27), vec3(.68, .72, .82) * uTint3, smoothstep(.35, .7, soft(m.xz * 3.)));
+  vec3 sky = mix(uSky3[0], uSky3[1], cloud);
+  sky = mix(sky, uSky3[2], .55 * smoothstep(.2, .9, -m.x) * (1. - cloud * .6));
+  sky = mix(sky, uSky3[3], .55 * smoothstep(.2, .9, m.x) * (1. - cloud * .6));
+  vec3 dusk = mix(uSky3[5] * .24, uSky3[5], smoothstep(-.52, -.04, up));
+  vec3 pool = mix(uSky3[0] * .7 + .02, vec3(.68, .72, .82) * uTint3, smoothstep(.35, .7, soft(m.xz * 3.)));
   vec3 c = mix(pool, dusk, smoothstep(-.72, -.55, up));
   c = mix(c, sky, smoothstep(-.02, .10, up));
-  return c + vec3(1., .66, .18) * exp(-sq3((up - .035) / .040)) * .75;
+  return c + uSky3[4] * exp(-sq3((up - .035) / .040)) * .75;
 }
 vec3 metal(vec3 p, vec3 dir) {
-  vec3 n = slope(p), m = reflect(dir, n);
+  vec3 n = slope(p); float grout = 1., spark = 0.;
+  if (uDisco > .01) {   // little square mirrors
+    vec3 q = normalize(vec3(p.x, p.y - .94 * uFit, p.z)); float a = atan(q.z, q.x) + uClock * .55, l = asin(clamp(q.y, -1., 1.)), row = floor(l * 7.) + .5, w = max(3., floor(44. * cos(row / 7.)));
+    float col = floor(a / TAU3 * w) + .5, b = col / w * TAU3 - uClock * .55; vec2 e = abs(vec2(fract(a / TAU3 * w), fract(l * 7.)) - .5);
+    float lk = fract(sin(row * 12.9898 + mod(col, w) * 78.233) * 43758.5453);
+    vec3 flat_ = normalize(vec3(cos(row / 7.) * cos(b), sin(row / 7.), cos(row / 7.) * sin(b)) + .10 * (vec3(lk, fract(lk * 7.), fract(lk * 13.)) - .5));
+    n = normalize(mix(n, flat_, uDisco)); grout = mix(1., .16 + .84 * smoothstep(.49, .42, max(e.x, e.y)), uDisco);
+    spark = uDisco * pow(max(dot(reflect(dir, flat_), normalize(vec3(.35, .75, .55))), 0.), 40.);
+  }
+  vec3 m = reflect(dir, n);
   float rim = 1. - max(dot(n, -dir), 0.);
-  vec3 c = around(m);
+  vec3 c = around(m) * grout + spark * vec3(2.2);
   // oil on the surface
   c += .20 * cos(TAU3 * (rim * 1.9 + .15 * p.y + vec3(0., .33, .67))) * smoothstep(.35, .85, rim);
-  c = mix(c, vec3(.42, .11, .15), smoothstep(.80, .97, rim) * .75);
+  c = mix(c, uSky3[5] * .6, smoothstep(.80, .97, rim) * .75);
+  c += uSky3[2] * .07 + uSky3[3] * .05 * max(n.x, 0.);
   c *= .82 + .18 * smoothstep(0., .25, p.y);
   return max(c, 0.);
 }
@@ -86,13 +96,15 @@ const POOLED = /* glsl */ `
 ${TEXT}
 #define TAU 6.2831853
 uniform sampler2D uMirror3;
-uniform vec3 uTint3;
+uniform vec3 uTint3, uSky3[6];
+uniform int uFloorA, uFloorB;
 uniform vec2 uRes, uNeedle3;
-uniform float uTurn3, uShow, uMelt3, uClock, uUp;
+uniform float uTide, uBeats3, uBeat3, uTurn3, uShow, uMelt3, uClock, uUp;
 uniform vec4 uRing3[5];
 varying vec3 vW;
 
 vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+vec2 turnedT(vec2 p, float a) { return rot(p, a); }
 vec3 hue(float h) { return clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }
 vec2 along(vec2 p, vec2 dx, vec2 dy, float rowH, float charW, float seed, float wordy) {
   float r = length(p), row = floor(r / rowH), mid = (row + .5) * rowH;
@@ -103,6 +115,41 @@ vec2 along(vec2 p, vec2 dx, vec2 dy, float rowH, float charW, float seed, float 
 }
 float soft(vec2 p) {
   return .5 + .25 * sin(p.x * 1.9 + 1.3 * sin(p.y * 1.4 + uClock * .23)) + .25 * sin(p.y * 2.3 - 1.1 * sin(p.x * 1.7 - uClock * .19) + 1.);
+}
+// What the floor is doing. rgb is light, a is how much of the mirror is left.
+vec4 floors(int k, vec2 w, vec2 fw) {
+  float r = length(w), th = atan(w.y, w.x), aa = max(fw.x, fw.y);
+  if (k == 1) {          // the sky fell in: stars, streaming outwards
+    vec3 c = vec3(0.);
+    for (int i = 0; i < 3; i++) {
+      float d = log(r + .04) * 5. - uClock * (.55 + .25 * float(i)), n = 22. + 9. * float(i); vec2 g = vec2((th / TAU + .03 * uClock) * n, d), id = floor(g), f = fract(g) - .5;
+      float h = hash(id + 17. * float(i)), tw = .55 + .45 * sin(uClock * 3. + h * 40.); f -= .3 * (vec2(h, fract(h * 9.)) - .5);
+      c += step(.62, h) * mix(uSky3[1], h > .82 ? uSky3[2] : uSky3[3], .6) * exp(-dot(f * vec2(1., .55), f) * 90.) * tw * 1.7;
+    }
+    return vec4(c * smoothstep(.02, .2, r), .42);
+  } else if (k == 2) {   // a rainbow, one groove at a time
+    float d = r * 7. - uClock * .8, f = fract(d), id = floor(d), line = smoothstep(.0, .16, f) * smoothstep(1., .55, f);
+    vec3 c = hue(fract(id * .09 + uClock * .03 + .05 * sin(th * 3. + uClock)));
+    return vec4(mix(c, uSky3[2], .35) * line * (.50 + .35 * uBeat3 * exp(-sq((r - .5) * 1.4))), .45);
+  } else if (k == 3) {   // the grid, and the road into it
+    vec2 g = w * 5. + vec2(0., uClock * .95), e = abs(fract(g) - .5), l = smoothstep(.44 - aa * 5., .497, e); float m = max(l.x, l.y);
+    vec2 g2 = abs(fract(g * .5) - .5); float glow = exp(-min(.5 - e.x, .5 - e.y) * 13.);
+    return vec4(mix(uSky3[2], uSky3[3], smoothstep(-.7, .7, w.x)) * (m * 1.35 + glow * .42) * (.75 + .35 * uBeat3), .34);
+  } else if (k == 4) {   // the dance floor. Somebody is standing on every one of them
+    vec2 g = turnedT(w, .32) * 5.5, id = floor(g), e = abs(fract(g) - .5); float b = floor(uBeats3), f = fract(uBeats3);
+    float h0 = hash(id + b * 3.7), h1 = hash(id + (b - 1.) * 3.7), on = mix(step(.58, h1), step(.58, h0), smoothstep(0., .22, f)), h = mix(h1, h0, smoothstep(0., .22, f));
+    vec3 c = h < .72 ? uSky3[2] : h < .86 ? uSky3[3] : uSky3[4]; float edge_ = smoothstep(.49, .43, max(e.x, e.y));
+    return vec4(c * on * edge_ * (.60 + .45 * exp(-dot(e, e) * 9.)) + edge_ * uSky3[0] * .22, .36);
+  } else if (k == 5) {   // what a mirror ball does to a floor
+    vec3 c = vec3(0.);
+    for (int i = 0; i < 2; i++) {
+      float s = i == 0 ? 1. : -1., a = th + s * uClock * .30, d = r * (6.5 - float(i)), row = floor(d) + .5, n = floor(TAU * row * .8) + 3.; vec2 f = vec2(fract(a / TAU * n + row * .37) - .5, fract(d) - .5);
+      float h = hash(vec2(floor(a / TAU * n + row * .37), row + 40. * float(i)));
+      c += mix(uSky3[1], h < .5 ? uSky3[2] : uSky3[3], .55) * smoothstep(.36, .16, length(f * vec2(1.1, 1.))) * (.35 + .65 * h) * (.6 + .4 * sin(uClock * 2. + h * 30.));
+    }
+    return vec4(c * 1.0, .50);
+  }
+  return vec4(0., 0., 0., 1.);
 }
 void main() {
   vec2 w = vec2(vW.x, -vW.z), wx = dFdx(w), wy = dFdy(w);
@@ -139,7 +186,9 @@ void main() {
   vec3 m = reflect(-v, n);
   float mist = soft(w * 1.7 + m.xz * vec2(2.8, 1.7) + vec2(uClock * .06, 0.)) * .62 + soft(w.yx * 3.4 - m.zx * 3. + 4.) * .38;
   float cloud = smoothstep(.30, .56, mist + .07 * sin(th * 2. + uTurn3));
-  vec3 pool = mix(vec3(.135, .165, .300), vec3(.745, .785, .830) * uTint3, cloud);
+  vec3 pool = mix(uSky3[0] * .72 + .015, mix(vec3(.745, .785, .830) * uTint3, uSky3[1], .5) * .92, cloud);
+  { vec2 fw = fwidth(w), at_ = w + wave * .05; vec4 A = uTide < .999 ? floors(uFloorA, at_, fw) : vec4(0.), B = floors(uFloorB, at_, fw); float k = smoothstep(-.12, .12, uTide * 1.3 - .12 - r); vec4 F = mix(A, B, uTide < .999 ? k : 1.);
+    pool = pool * F.a + F.rgb; if (uTide < .999) pool += uSky3[4] * exp(-sq((uTide * 1.3 - .12 - r) / .035)) * .8; }   // the new floor rolls out from the middle
   pool += vec3(.40, .42, .48) * smoothstep(.06, .36, tip) - vec3(.20, .19, .16) * smoothstep(.04, .4, -tip);
   // whatever is standing here, upside down
   vec2 at = gl_FragCoord.xy / uRes + vec2(wave.x * .055, -wave.y * .085);
@@ -147,9 +196,9 @@ void main() {
   seen += texture2D(uMirror3, at + vec2(.0014, 0.)) + texture2D(uMirror3, at - vec2(.0014, 0.)) + texture2D(uMirror3, at + vec2(0., .0018)) + texture2D(uMirror3, at - vec2(0., .0018));
   seen /= 5.;
   float body = smoothstep(.25, .75, seen.a);
-  vec3 ghost = mix(vec3(.26, .075, .27), seen.rgb, .42) * vec3(.95, .82, 1.02);
+  vec3 ghost = mix(uSky3[5] * .4, seen.rgb, .50) * vec3(.95, .82, 1.02);
   pool = mix(pool, ghost, body * .92);
-  pool += vec3(.80, .76, .90) * (1. - abs(seen.a * 2. - 1.)) * step(.04, seen.a) * .75;
+  pool += mix(vec3(.80, .76, .90), uSky3[2], .4) * (1. - abs(seen.a * 2. - 1.)) * step(.04, seen.a) * .75;
   pool *= .66 + .62 * t.x + .28 * t.x * t.y;
   pool *= .92 + .10 * uKick;
   pool = mix(pool, pool * .55, smoothstep(.965, .995, r));
@@ -213,8 +262,8 @@ export class Mercury {
       uMix: { value: 1 },
       uFit: { value: 1 },
       uLean: { value: new THREE.Vector2(0, 0) },
-      uFrom: { value: 0 },
-      uTo: { value: 0 },
+      uDisco: { value: 0 },
+      uSky3: { value: chrome.WORLDS.night.map((c) => new THREE.Vector3(...c)) },
     };
     const box = new THREE.BoxGeometry(BOX[0] * 2, BOX[1], BOX[2] * 2).translate(0, BOX[1] / 2, 0);
     const disc = new THREE.CircleGeometry(1, 128).rotateX(-Math.PI / 2).translate(0, POOL, 0);
@@ -222,38 +271,15 @@ export class Mercury {
     // pass one: the metal itself. alpha is how far away it is.
     this.first = new THREE.Scene();
     this.first.add(
-      new THREE.Mesh(box, new THREE.ShaderMaterial({
-        depthTest: false,
-        depthWrite: false,
-        uniforms: this.world,
-        vertexShader: PASS,
-        fragmentShader: `${WORLD} varying vec3 vW;
-          void main() {
-            vec3 d = normalize(vW - cameraPosition);
-            float t = march(cameraPosition, d, 46);
-            if (t < 0.) discard;
-            gl_FragColor = vec4(metal(cameraPosition + d * t, d), t);
-          }`,
-      })),
+      new THREE.Mesh(box),
     );
     // pass two: the same thing as the pool sees it
     this.second = new THREE.Scene();
     this.second.add(
-      new THREE.Mesh(disc, new THREE.ShaderMaterial({
-        depthTest: false,
-        depthWrite: false,
-        uniforms: this.world,
-        vertexShader: PASS,
-        fragmentShader: `${WORLD} varying vec3 vW;
-          void main() {
-            vec3 d = reflect(normalize(vW - cameraPosition), vec3(0., 1., 0.));
-            vec3 o = vec3(vW.x, .02, vW.z);
-            float t = march(o, d, 30);
-            if (t < 0.) discard;
-            gl_FragColor = vec4(metal(o + d * t, d), 1.);
-          }`,
-      })),
+      new THREE.Mesh(disc),
     );
+    this.moments = new Map();
+    this.cast(0);
     this.first.children[0].frustumCulled = this.second.children[0].frustumCulled = false;
 
     const show = { value: 0 };
@@ -268,6 +294,10 @@ export class Mercury {
         uMirror3: { value: this.mirror.texture },
         uTurn3: { value: 0 },
         uMelt3: { value: 0 },
+        uTide: { value: 1 },
+        uBeats3: { value: 0 },
+        uFloorA: { value: 0 },
+        uFloorB: { value: 0 },
         uNeedle3: { value: new THREE.Vector2(0.5, -0.3) },
         uRing3: { value: Array.from({ length: 5 }, () => new THREE.Vector4(9, 0, 1, 0)) },
       },
@@ -290,12 +320,93 @@ export class Mercury {
         },
       }),
     );
+    // drops of it, thrown up on the bar, or drifting when nobody is dancing
+    const many = 54;
+    const ball = new THREE.IcosahedronGeometry(1, 3);
+    const drops = new THREE.InstancedBufferGeometry();
+    drops.index = ball.index;
+    drops.setAttribute('position', ball.attributes.position);
+    drops.setAttribute('iSeed', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: many * 4 }, () => Math.random())), 4));
+    drops.instanceCount = many;
+    this.spray = { value: new THREE.Vector4(0, 0, 0, 0) }; // seconds into this bar, how hard, how calm, which bar
+    this.drops = new THREE.Mesh(drops, new THREE.ShaderMaterial({
+      uniforms: { ...shared, ...this.world, uSpray: this.spray, uShow: show },
+      transparent: true,
+      vertexShader: `attribute vec4 iSeed; uniform vec4 uSpray; uniform float uClock; varying vec3 vN3, vAt;
+        void main() {
+          float a = iSeed.x * 6.28318 + uSpray.w * 2.4, t = uSpray.x - iSeed.w * .22, v = 1.5 + 1.5 * iSeed.y, r = .20 + (.16 + .34 * iSeed.z) * max(t, 0.), y = v * t - 2.9 * t * t;
+          vec3 fly = vec3(r * cos(a), y, r * sin(a)); float s = (.013 + .032 * iSeed.y * iSeed.z) * uSpray.y * step(0., t) * step(0., y);
+          float k = fract(iSeed.y + uClock * (.03 + .03 * iSeed.z)), b = iSeed.x * 6.28318 + uClock * .15, q = .25 + .6 * iSeed.w;
+          vec3 calm = vec3(q * cos(b), 1.35 * k, q * sin(b)); float c = (.009 + .028 * iSeed.z * iSeed.z) * uSpray.z * smoothstep(0., .1, k) * smoothstep(1., .85, k);
+          bool up = s > c; vec3 p = up ? fly : calm; float z = max(s, c); vN3 = position;
+          vec4 w = vec4(p + position * z * vec3(1., 1. + (up ? .25 * abs(v - 5.8 * t) * .3 : .06 * sin(uClock * 2. + iSeed.x * 20.)), 1.), 1.); vAt = w.xyz;
+          gl_Position = z < .0005 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: `${world('disco', 'disco').replace('precision highp float;', 'precision highp float; uniform float uDip, uShow;')} varying vec3 vN3, vAt;
+        void main() { vec3 n = normalize(vN3), d = normalize(vAt - cameraPosition); float rim = 1. - max(dot(n, -d), 0.);
+          gl_FragColor = vec4((around(reflect(d, n)) + .2 * cos(TAU3 * (rim * 1.7 + vec3(0., .33, .67))) * smoothstep(.3, .9, rim)) * uDip, uShow); }`,
+    }));
+    this.drops.frustumCulled = false;
+    this.drops.renderOrder = 5.5;
+    this.drops.visible = false;
+    scene.add(this.drops);
+    this.washes = [shared.uWash.value, shared.uWash2.value];
     this.laid.renderOrder = 5;
     this.pool.renderOrder = 1;
     this.laid.frustumCulled = false;
     this.pool.userData.pick = { kind: 'toggle' };
     scene.add(this.pool, this.laid);
     this.pool.visible = this.laid.visible = false;
+  }
+
+  // The two passes for one moment of the show. Made before they are needed, while nobody is looking.
+  cast(n) {
+    if (n >= chrome.SHOW.length || this.moments.has(n)) return this.moments.get(n);
+    const code = world(chrome.SHOW[Math.max(0, n - 1)][0], chrome.SHOW[n][0]);
+    const make = (main) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: this.world, vertexShader: PASS, fragmentShader: `${code} varying vec3 vW;\n${main}` });
+    const made = {
+      ready: false,
+      metal: make(`void main() {
+        vec3 d = normalize(vW - cameraPosition);
+        float t = march(cameraPosition, d, 56);
+        if (t < 0.) discard;
+        gl_FragColor = vec4(metal(cameraPosition + d * t, d), t);
+      }`),
+      mirror: make(`void main() {
+        vec3 d = reflect(normalize(vW - cameraPosition), vec3(0., 1., 0.));
+        vec3 o = vec3(vW.x, .02, vW.z);
+        float t = march(o, d, 34);
+        if (t < 0.) discard;
+        gl_FragColor = vec4(metal(o + d * t, d), 1.);
+      }`),
+    };
+    this.moments.set(n, made);
+    const [a, b] = [new THREE.Scene(), new THREE.Scene()];
+    a.add(new THREE.Mesh(this.first.children[0].geometry, made.metal));
+    b.add(new THREE.Mesh(this.second.children[0].geometry, made.mirror));
+    made.wait = (async () => {
+      // for the same kind of picture they will be drawn into, or it would all have to be done again
+      this.gl.setRenderTarget(this.metal);
+      const jobs = [this.gl.compileAsync(a, this.camera), this.gl.compileAsync(b, this.camera)];
+      this.gl.setRenderTarget(null);
+      await Promise.all(jobs);
+      made.ready = true;
+    })().catch(() => { made.ready = true; });
+    return made;
+  }
+
+  // This moment, the next one, and nothing from long ago.
+  hold(n) {
+    this.cast(n);
+    this.cast(n + 1);
+    for (const [k, m] of this.moments) if (k && (k < n - 1 || k > n + 2)) { m.metal.dispose(); m.mirror.dispose(); this.moments.delete(k); }
+    const m = this.moments.get(n);
+    if (m.ready && this.now !== n) {
+      this.now = n;
+      this.first.children[0].material = m.metal;
+      this.second.children[0].material = m.mirror;
+    }
+    return this.now === n;
   }
 
   resize(w, h, unit) {
@@ -310,6 +421,9 @@ export class Mercury {
     const on = show > 0.002;
     this.pool.visible = on;
     this.look.uniforms.uShow.value = show;
+    this.drops.visible = on;
+    if (!on && this.on) this.washes.forEach((w) => w.setRGB(0, 0, 0));
+    this.on = on;
     const here = 1 - ease01(away);
     const up = on ? chrome.standing(song, time, bye, resumed) * here : 0;
     this.laid.visible = on && up > 0.02;
@@ -322,10 +436,14 @@ export class Mercury {
     w.uFit.value = fit; // shorter when there is a TV overhead
     w.uBeat3.value = kick;
     if (!calm) w.uLean.value.set(...(this.finger?.().lean ?? [0, 0]));
-    const { from, to, mix } = chrome.becoming(song, time);
-    w.uFrom.value = from;
-    w.uTo.value = to;
-    w.uMix.value = mix;
+    const { n: moment, was, is, mix, tide } = chrome.becoming(song, time);
+    this.held = this.hold(moment);
+    w.uMix.value = this.held ? mix : 1; // not made yet: the last one stays a moment longer
+    w.uDisco.value = (was[0] === 'disco' ? 1 - mix : 0) + (is[0] === 'disco' ? mix : 0);
+    w.uSky3.value.forEach((v, i) => v.set(...chrome.WORLDS[was[1]][i].map((c, k) => c + (chrome.WORLDS[is[1]][i][k] - c) * tide)));
+    u.uFloorA.value = chrome.FLOORS.indexOf(was[2]);
+    u.uFloorB.value = chrome.FLOORS.indexOf(is[2]);
+    u.uTide.value = was[2] === is[2] ? 1 : tide;
     w.uTint3.value.set(...chrome.tint(time));
     u.uTurn3.value = turn;
     u.uMelt3.value = chrome.melted(s, bye) * here;
@@ -336,6 +454,12 @@ export class Mercury {
     const at = (time - song.kick) / beat;
     const quiet = time < song.drums || song.rests.some(([a, b]) => time > a && time < b);
     const every = quiet ? 4 : 1;
+    u.uBeats3.value = Math.max(0, at);
+    const bar = Math.max(0, Math.floor(at / 4));
+    this.calmly = (this.calmly ?? 1) + ((quiet ? 1 : 0) - (this.calmly ?? 1)) * 0.03;
+    this.spray.value.set((at - bar * 4) * beat, quiet || at < 0 ? 0 : up, this.calmly * up, bar);
+    // the room stands in the same light
+    this.washes.forEach((c, i) => { const v = w.uSky3.value[2 + i]; c.setRGB(v.x, v.y, v.z).multiplyScalar((0.21 + 0.06 * kick) * show * Math.min(1, up + 0.2)); });
     u.uRing3.value.forEach((v, i) => {
       const n = (Math.floor(at / every) - i) * every;
       const age = (at - n) * beat;
@@ -346,7 +470,8 @@ export class Mercury {
 
   // Call once the camera is set for this frame.
   render() {
-    if (!this.laid.visible) {
+    if (!this.laid.visible || this.now === undefined) {
+      this.laid.visible = false;
       if (!this.blank) {
         this.wipe(this.mirror);
         this.gl.setClearColor(0x05040a, 1);

@@ -150,7 +150,7 @@ void main() {
   } else if (${is('army')}) {
     // seven rings, wound up like a spring, marching. Every one of them is a letter
     float u = s.x * 6.4, ring_ = floor(u), r = .30 + .098 * u; a = u * TAU + t * .16 * (mod(ring_, 2.) < .5 ? 1. : -1.);
-    P = vec3(r * cos(a), .034 + .016 * abs(sin(3.14159 * (uB * 6. + ring_ * .5))), r * sin(a)); vec2 f = P.xz - uFinger.xz; float m = uFinger.w * exp(-dot(f, f) * 60.); P.xz += normalize(f + .001) * m * .10; P.y += m * .09;
+    P = vec3(r * cos(a), .034 + .008 * (.5 + .5 * sin(t * .9 + ring_ * 1.3 + u)), r * sin(a)); vec2 f = P.xz - uFinger.xz; float m = uFinger.w * exp(-dot(f, f) * 60.); P.xz += normalize(f + .001) * m * .10; P.y += m * .09;
     size = vec2(.026, .050); c = vec4(mix(vec3(1., .34, .16), vec3(1., .80, .34), step(.62, s.w)), step(r, .97) * smoothstep(ring_ * .22, ring_ * .22 + .6, uB + .6)); vShape = 4.; vCode = floor(33. + s.y * 90.);
   } else if (${is('ring')}) {
     if (id < 48) { a = (float(id) + .5) / 48. * TAU + t * .12; float r = .735 + .012 * uKick; P = vec3(r * cos(a), .72 + r * sin(a), -.26); size = vec2(.036, .064 + .020 * sin(t * 9. + s.x * 60.) + .016 * uKick); spin = a - 1.5708; c = vec4(1., .46, .10, .85); vShape = 5.; }
@@ -316,14 +316,13 @@ export class Lila {
     const laid = (this.laid ?? 0) * gone;
     const here = (this.here = show * clamp(laid * 1.5 - 0.3));
     const calm = S.calm;
-    const pulse = Math.max(0, (T - tale.FIRST) / tale.PULSE);
     u.uShow8.value = show;
     u.uLaid8.value = laid;
     u.uNeedle8.value.set(...needle);
     u.uClock8.value = calm ? T * 0.35 : T;
     u.uTurn8.value = tale.spin(T);
     u.uSpin8.value = turn;
-    u.uPulse8.value = calm ? 0.5 : pulse % 1;
+    u.uPulse8.value = calm ? 0.5 : (T * 0.22) % 1; // breathing out, in its own time
     const trip = tale.trip(T) * (calm ? 0.25 : 1);
     u.uTrip8.value = trip;
     S.darkroom.trip = calm ? 0 : trip * here;
@@ -367,9 +366,9 @@ export class Lila {
     this.lamps.own.uB.value = lampB;
     this.lamps.mesh.visible = lamps * here > 0.004;
 
-    const change = this.play(T, here);
+    this.play(T, here);
     this.shoot(now, here);
-    // rings on the water: one when somebody new is finished, and yours
+    // rings on the water: only yours
     const f = S.finger();
     if (f.w > 0.5 && Math.hypot(f.vx, f.vy) > 0.25 && T - (this.dipped ?? -9) > 0.28) {
       this.dipped = T;
@@ -378,8 +377,7 @@ export class Lila {
     if (T < (this.dipped ?? 0)) this.dipped = -9;
     u.uRing8.value.forEach((v, i) => {
       if (i === 0) return v.set(...(this.mine ?? [9, 9]), clamp(T - (this.dipped ?? -9), 0, 9), this.mine ? 1 : 0);
-      const since = change ? (change.way - 1) * tale.PASS * tale.BAR - (i - 1) * tale.PULSE : -1;
-      return since < 0 ? v.set(9, 9, 9, 0) : v.set(0, 0, since, 1.0 / i);
+      return v.set(9, 9, 9, 0);
     });
 
     // the room goes with them
@@ -387,9 +385,7 @@ export class Lila {
     const wash = (c, k) => c.map((v, j) => v * (0.16 + 0.05 * kick + 0.05 * Math.sin(drift * 0.23 + j * 2.1 + k * 3)) * here);
     S.shared.uWash.value.setRGB(...wash(sky[0], 0));
     S.shared.uWash2.value.setRGB(...wash(sky[1], 1));
-    // a soft light while they are changing, and a warm one when it is done
-    const glow = change ? 0.10 * Math.sin(Math.PI * clamp(change.way)) + (change.way >= 1 ? 0.30 * ease(0, 0.14, (change.way - 1) * tale.PASS * tale.BAR) * Math.exp(-(change.way - 1) * tale.PASS * tale.BAR * 2.2) : 0) : 0;
-    S.shared.uFlash.value = (calm ? 0.3 * glow : 0.45 * tale.storm(T) + glow) * here;
+    S.shared.uFlash.value = 0;
   }
 
   // Everybody who is on, where they stand, and which of them the stars are being.
@@ -424,10 +420,6 @@ export class Lila {
     let bang = 0;
     for (const { i, b, w } of now) {
       const story = tale.STORIES[i];
-      for (const [t, x, y] of story.hits ?? []) {
-        const hit = b < t ? 0 : 0.8 * w * Math.exp(-(b - t) * 4.5);
-        if (hit > bang) { bang = hit; this.burst.position.set(x, y, 0.16); this.burst.scale.setScalar(0.75 + 0.35 * (b - t)); }
-      }
       for (const [k, t] of (story.arrows ?? []).entries()) {
         const age = (b - t) / tale.FLIGHT;
         const [ox, oy, oz, aim = 0] = story.rain ? [0, 0, 0] : story.bow(t);

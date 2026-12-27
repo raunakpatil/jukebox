@@ -199,7 +199,7 @@ export function strobes(song, seconds) {
 
 // THE LASERS. Red and blue, nothing in between.
 // Three heads over the booth, four round its edge, two on the back wall.
-// yaw: where round the room. tilt: how far down. Each figure holds for four bars.
+// yaw: where round the room. tilt: how far down. Nothing holds for longer than two beats.
 export const HEADS = [
   { on: 'arch', at: [-0.13, 0.42, -0.14] }, { on: 'arch', at: [0, 0.44, -0.14] }, { on: 'arch', at: [0.13, 0.42, -0.14] },
   { on: 'wall', at: [-0.8, 0.5, -1.06] }, { on: 'wall', at: [0.62, 0.5, -1.06] },
@@ -209,31 +209,49 @@ export const HEADS = [
 export const EACH = 9;                  // eighty-one beams
 export const RED = [1, 0.03, 0.03];
 export const BLUE = [0.03, 0.14, 1];
+const luck = (...n) => Math.abs(Math.sin(n.reduce((a, v, i) => a + v * [12.9898, 78.233, 37.719, 9.151][i], 0.7)) * 43758.5453) % 1;
+const snap = (b) => { const k = Math.min(1, (b % 1) / 0.3); return Math.floor(b) + k * k * (3 - 2 * k); }; // there already
 const FIGURES = {
-  // a hand of cards, opening and closing
-  fan: (h, i, b) => [(i / 8 - 0.5) * (1.5 + 0.9 * Math.sin((b * TAU) / 8)) + 0.35 * Math.sin((b * TAU) / 16 + h), 0.30 + 0.12 * Math.sin((b * TAU) / 4 + h)],
-  // spokes, going round
-  wheel: (h, i, b) => [(i * TAU) / 9 + (h % 2 ? -1 : 1) * b * 0.24, 0.42 + 0.16 * Math.sin((b * TAU) / 8 + i)],
-  // two blades, crossing on the beat
-  scissors: (h, i, b) => [(h % 2 ? 1 : -1) * (0.95 * Math.cos((b * TAU) / 4)) + (i - 4) * 0.045, 0.22 + 0.03 * i],
-  // somewhere else every beat
-  stab: (h, i, b) => {
-    const n = Math.floor(b);
-    const luck = (k) => Math.abs(Math.sin(n * 12.9898 + h * 78.233 + i * 37.719 + k) * 43758.5453) % 1;
-    return [(luck(1) - 0.5) * 2.6, 0.18 + 0.45 * luck(2)];
-  },
+  // a hand of cards, slammed open, slammed shut
+  fan: (h, i, b) => [(i / 8 - 0.5) * (0.3 + 2.7 * Math.abs(Math.cos(Math.PI * b))) + 0.7 * Math.sin(Math.PI * b * 0.5 + h * 2), 0.26 + 0.22 * Math.sin(TAU * b + h)],
+  // spokes, a whole turn in two beats, next door the other way
+  wheel: (h, i, b) => [(i * TAU) / 9 + (h % 2 ? -1 : 1) * b * 3.14, 0.40 + 0.26 * Math.sin(TAU * b + i * 0.7)],
+  // two blades, crossing four times a beat
+  scissors: (h, i, b) => [(h % 2 ? 1 : -1) * 1.25 * Math.cos(TAU * b) + (i - 4) * 0.10 * Math.sin(Math.PI * b), 0.20 + 0.05 * i],
+  // somewhere else, eight times a beat... no two of them together
+  stab: (h, i, b) => { const n = Math.floor(b * 4 + luck(h, i)); return [(luck(n, h, i) - 0.5) * 3.2, 0.10 + 0.62 * luck(n, i, h)]; },
+  // cones, spinning like something came loose
+  drill: (h, i, b) => { const a = (i * TAU) / 9 + (h % 2 ? -1 : 1) * TAU * b * 1.5; const w = 0.24 + 0.22 * Math.sin(Math.PI * b); return [0.8 * Math.sin(Math.PI * b * 0.5 + h) + w * 1.6 * Math.cos(a), 0.40 + w * Math.sin(a)]; },
+  // whips: the ends arrive late
+  whip: (h, i, b) => { const q = b - i * 0.045; return [1.5 * Math.sin(Math.PI * snap(q * 2) + h * 1.3) + (i - 4) * 0.03, 0.34 + 0.24 * Math.cos(Math.PI * snap(q * 2 + 0.5))]; },
+  // every beam for itself
+  riot: (h, i, b) => { const s = 3 + 5 * luck(h, i); return [1.5 * Math.sin(s * b + 9 * luck(i, h)), 0.36 + 0.30 * Math.sin((s + 1.7) * b * 1.1 + 6 * luck(h, i, 3))]; },
 };
-const ORDER = ['fan', 'scissors', 'wheel', 'stab'];
-export function lasers(song, seconds) {
+const ORDER = ['riot', 'scissors', 'drill', 'stab', 'whip', 'wheel', 'riot', 'fan', 'stab', 'drill', 'scissors', 'whip', 'wheel', 'stab', 'riot', 'fan'];
+export function lasers(song, seconds, pace = 1) {
   const on = dropped(song, seconds);
   if (!on) return null;             // not yet. Not yet.
-  const b = ((seconds - on[0]) * song.bpm) / 60;
-  const which = song.drops.indexOf(on) + Math.floor(b / 16);
-  const figure = FIGURES[ORDER[which % 4]];
-  const pulse = 0.62 + 0.38 * Math.exp(-3 * (b % 1));
-  const power = ease(0, 0.05, seconds - on[0]) * (1 - ease(on[1] - 0.12, on[1], seconds)) * pulse;
-  // neighbours never match, and every four bars they swap
-  return { power, swap: which % 2, ink: (head) => ((head + which) % 2 ? BLUE : RED), at: (head, i) => figure(head, i, b) };
+  const b = (((seconds - on[0]) * song.bpm) / 60) * pace;
+  const n = song.drops.indexOf(on) * 5 + Math.floor(b / 2);
+  // the three over the booth, the two on the wall and the four at the edge never do the same thing
+  const group = (h) => (h < 3 ? 0 : h < 5 ? 3 : 7);
+  const now = (h) => FIGURES[ORDER[(n + group(h)) % ORDER.length]];
+  const then = (h) => FIGURES[ORDER[(n + group(h) + ORDER.length - 1) % ORDER.length]];
+  const cross = ease(0, 0.16, b % 2);
+  const power = ease(0, 0.05, seconds - on[0]) * (1 - ease(on[1] - 0.12, on[1], seconds)) * (0.72 + 0.28 * Math.exp(-3 * (b % 1)));
+  const swap = Math.floor(b);
+  return {
+    power, swap: swap % 2,
+    ink: (head) => ((head + swap) % 2 ? BLUE : RED), // the colours change places on every beat
+    at: (head, i) => {
+      const [y, t] = now(head)(head, i, b);
+      if (cross >= 1 || b < 2) return [y, t];
+      const [y0, t0] = then(head)(head, i, b);
+      return [y0 + (y - y0) * cross, t0 + (t - t0) * cross];
+    },
+    // each beam blinks to its own count, so there are always as many on as off: wild, but never one big flash
+    lit: (head, i) => { const c = b * (2 + (i % 3)) + luck(head, i) * 7; return c % 1 < 0.68 ? 1 : 0.06; },
+  };
 }
 
 

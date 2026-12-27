@@ -606,7 +606,7 @@ export class Rave {
 
   shine({ song, time, on }) {
     const { beams, hits } = this;
-    const show = house.lasers(song, time);
+    const show = house.lasers(song, time, this.S.calm ? 0.12 : 1);
     const power = show ? show.power * on * (this.S.calm ? 0.6 : 1) : 0;
     let n = 0;
     let lit = 0;
@@ -618,7 +618,7 @@ export class Rave {
       this.heads[head].material.color.setRGB(...ink);
       this.heads[head].material.opacity = 0.9 * power;
       for (let i = 0; i < house.EACH; i++, n++) {
-        beams.iInk.setXYZW(n, ...ink, power);
+        beams.iInk.setXYZW(n, ...ink, power * (show ? show.lit(head, i) : 1));
         if (!power) continue;
         let [yaw, tilt] = show.at(head, i);
         // the ones on the edge look outwards, and up: over people, never into them
@@ -639,7 +639,7 @@ export class Rave {
           const h = hits[lit++];
           h.position.set(x, 0.1, z);
           h.material.color.setRGB(...ink);
-          h.material.opacity = 0.75 * power;
+          h.material.opacity = 0.75 * power * show.lit(head, i);
         }
       }
     });
@@ -684,6 +684,7 @@ export class Rave {
       if (this.lit) [S.darkroom.print.uniforms.uLights.value, S.darkroom.print.uniforms.uBleach.value] = [1, 0];
       this.lit = false;
       S.shared.uFlash.value = 0;
+      if (S.mercury.on) return undefined; // the chrome is using them
       S.shared.uWash2.value.setRGB(0, 0, 0);
       return S.shared.uWash.value.setRGB(0, 0, 0);
     }
