@@ -13,6 +13,7 @@ const ROOM_WORDS = {
   warehouse: ['bass', 'sub', 'system', 'warehouse', 'strobe', 'smoke', 'red', 'loud', 'floor', 'booth', 'wheel', 'again'],
   star_panther: ['stars', 'night', 'gold', 'prowl', 'quiet', 'paw', 'moon', 'lake', 'eyes', 'orbit', 'leap', 'dark'],
   yugas: ['karma', 'lila', 'maya', 'yuga', 'lotus', 'conch', 'arrow', 'river', 'fire', 'child', 'rama', 'dream'],
+  night_crossing: ['ocean', 'night', 'letter', 'star', 'far', 'harbour', 'lantern', 'deep', 'north', 'wave', 'heart', 'still'],
   grand_prix: ['pole', 'apex', 'grid', 'pit', 'slicks', 'flag', 'lap', 'box', 'push', 'podium', 'turn', 'fast'],
   home: ['home', 'listen', 'vinyl', 'needle', 'groove', 'coffee', 'plant', 'wood', 'sunday', 'warm', 'quiet', 'record'],
 };
@@ -430,7 +431,7 @@ attribute vec4 iShape;  // width, depth, rotation, luck
 attribute vec3 iLife;   // height, lit, kind of light
 varying vec3 vW, vWN, vLife;
 varying vec2 vUv2, vFace;
-varying float vRoof, vLuck;
+varying float vRoof, vLuck, vBar;
 vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 void main() {
   vec2 home = rot(iPos, uTurn) - vec2(uFinger.x, -uFinger.z);
@@ -442,6 +443,7 @@ void main() {
   vW = vec3(q.x, b.y * uFlip, -q.y);
   vWN = vec3(nq.x, normal.y, -nq.y);
   vRoof = step(.5, normal.y);
+  vBar = fract(atan(iPos.y, iPos.x) / 6.2831853 + .5) * 64.;   // which bars this building has
   vLuck = iShape.w;
   vLife = iLife;
   if (vRoof > .5) { vFace = iShape.xy; vUv2 = b.xz; }
@@ -456,7 +458,8 @@ uniform float uFlip;
 varying float vNear;
 varying vec3 vW, vWN, vLife;
 varying vec2 vUv2, vFace;
-varying float vRoof, vLuck;
+varying float vRoof, vLuck, vBar;
+uniform sampler2D uEq9;
 void main() {
   if (uFlip < 0.) {
     // Only the part of the reflection that falls on the record.
@@ -483,9 +486,14 @@ void main() {
     vec2 c = floor(q), f = q - c;
     vec2 qx = dFdx(vUv2) * vec2(cols / vFace.x, 1. / .0225), qy = dFdy(vUv2) * vec2(cols / vFace.x, 1. / .0225);
     vec2 id = c + vec2(vFace.x * 91., vLuck * 431.);
-    // Someone is always up. Someone always goes to bed.
+    // Every column of windows is one bar of the song: lit from the street up to wherever the music is.
+    float rows = max(1., floor(vFace.y / .0225 + .2)), storey = rows - 1. - c.y;
+    float side = step(.5, abs(dot(vWN, vec3(.37, 0., .93)))) * 5.;                      // two walls, two different sets of bars
+    vec4 eq = texture2D(uEq9, vec2((mod(floor(vBar) + c.x * 3. + side + floor(vLuck * 9.), 64.) + .5) / 64., .5));
+    float high = min(1.05, eq.r * mix(.75, 1., smoothstep(1., 6., rows)) + .35 * vNear);
     float shift = floor(uTime * .16 * uFidget + 9. * hash(id + 5.));
-    float up = step(hash(id + shift * 3.7), .52 + .1 * tall + .5 * vNear);
+    float up = smoothstep(-.05, .30, high * (rows + .4) - storey - .35) * step(0., storey);
+    float cap = step(abs(storey - floor(eq.g * (rows + .4) - .35)), .1) * (1. - up);    // the block that is left hanging where it has just been
     float pane = smoothstep(.06, .15, f.x) * smoothstep(.94, .85, f.x) * smoothstep(.08, .18, f.y) * smoothstep(.95, .84, f.y);
     float who = hash(id + 77.);
     vec3 lamp = mix(vec3(1., .90, .68), vec3(1., .77, .45), step(.74, who));
@@ -495,13 +503,14 @@ void main() {
     float ink = glyph(loose(hash(id + 21. + shift)), vec2(f.x, 1. - f.y), qx, qy);
     col = night * (.6 + 1.1 * ink);
     // Every window jumps on the kick, some harder than others.
-    float jump = .66 + uKick * (.35 + .75 * hash(id + 31.)) + .7 * vNear;
+    float jump = .92 + uKick * (.20 + .45 * hash(id + 31.)) + .7 * vNear;
     vec3 glass = lamp * (.90 - .50 * ink) * (.72 + .28 * hash(id + 3.)) * jump;
-    col = mix(col, glass, up * pane * lit);
+    col += lamp * pane * lit * .022;                                                    // the rest of them are dark, but they are there
+    col = mix(col, glass, max(up, cap * .55) * pane * lit);
     // A sign running down the front of the tall ones.
     float strip = step(.36, kind) * tall * step(abs(c.x - floor(cols * .5)), .1) * step(1., c.y) * step(fract(vLuck * 13.7), .74);
     vec3 neon = (kind < .66 ? cyan : pink) * (.62 + .62 * ink) * (.68 + .85 * uKick * lit);
-    col = mix(col, neon, strip * smoothstep(.02, .1, f.x) * smoothstep(.98, .9, f.x) * mix(.22 * smoothstep(.05, .2, H), 1., lit));
+    col = mix(col, neon, strip * mix(.10, 1., max(up, cap)) * smoothstep(.02, .1, f.x) * smoothstep(.98, .9, f.x) * mix(.22 * smoothstep(.05, .2, H), 1., lit));
     float up0 = H - vUv2.y;
     col += vec3(.95, .50, .17) * lit * exp(-up0 * 26.) * (.32 + .4 * uKick) * (.5 + .8 * ink);
     float rim = smoothstep(.004, .0015, vUv2.y) + .6 * smoothstep(.0028, .001, min(vUv2.x, vFace.x - vUv2.x));

@@ -9,6 +9,7 @@ import * as house from './warehouse.js';
 import * as cat from './star_panther.js';
 import * as race from './grand_prix.js';
 import * as tale from './yugas.js';
+import * as sail from './night_crossing.js';
 import { ROUND as AT_HOME } from './home.js';
 
 const $ = (s) => document.querySelector(s);
@@ -24,7 +25,7 @@ const el = {
 };
 
 // Which visuals go with which record.
-const acts = { night_drive: night, let_it_happen: tide, liquid_chrome: chrome, warehouse: house, star_panther: cat, grand_prix: race, yugas: tale };
+const acts = { night_drive: night, let_it_happen: tide, liquid_chrome: chrome, warehouse: house, star_panther: cat, grand_prix: race, yugas: tale, night_crossing: sail };
 const act = () => acts[songs[current]?.scene] ?? night;
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -68,10 +69,11 @@ const sound = new Sound({ cloud: $('#cloud'), tube: $('#tube') }, {
       }
     }
     if (s === 'ended') {
-      // One pick, one song. The city goes to bed and the jukebox waits.
+      // The city goes to bed, and then somebody reaches for the next record.
       show.want = false;
+      followOn();
       if (show.phase === 'on') show.phase = 'goodnight';
-      else if (show.phase !== 'parked') leave(null);
+      else if (round.next < 0 && show.phase !== 'parked') leave(null);
     }
     if (document.hidden) crackle.needle(s === 'playing'); // nobody is drawing the arm, so ask the music
     refresh();
@@ -87,10 +89,29 @@ const sound = new Sound({ cloud: $('#cloud'), tube: $('#tube') }, {
     const failed = show.upNext?.index ?? current;
     say(`${songs[failed]?.title ?? 'This song'}: ${message}`);
     show.want = false;
+    if (round.auto) return followOn(2500); // nobody picked this one, so nobody has to sort it out
     if (show.phase !== 'parked') leave(null);
     refresh();
   },
 });
+
+// Once started, the jukebox plays every record on the shelf, once, from where you began. Then it rests.
+const round = { played: new Set(), next: -1, auto: false, timer: 0 };
+function followOn(after = (act().GOODNIGHT + 1.2) * 1000) {
+  const free = songs.map((_, k) => (current + 1 + k) % songs.length).filter((i) => !round.played.has(i));
+  round.next = free.length ? free[0] : -1;
+  clearTimeout(round.timer);
+  if (round.next < 0) round.played.clear(); // everybody has had a turn
+  // the picture starts it, when it has finished with this one. The clock is for when nobody is looking and there is no picture
+  else round.timer = setTimeout(playNext, document.hidden ? 400 : after);
+}
+function playNext() {
+  const { next } = round;
+  if (next < 0) return;
+  if (show.phase === 'goodnight') show.phase = 'parked'; // already packed up: straight on to the next
+  change(next, true);
+  round.auto = true;
+}
 
 // ------------------------------------------------------------------ controls
 
@@ -169,6 +190,9 @@ function put(song, play) {
 
 function change(index, play) {
   if (!songs[index]) return;
+  clearTimeout(round.timer);
+  Object.assign(round, { next: -1, auto: false });
+  if (play) round.played.add(index);
   say('');
   if (play) crackle.wake();
   // Ask for the sound straight away, while the browser still counts this as your click.
@@ -457,7 +481,8 @@ function frame(stamp) {
     show.s += dt;
     show.bye += dt;
     if (show.bye >= act().GOODNIGHT) {
-      park();
+      if (round.next >= 0) playNext();
+      else park();
     }
   } else if (show.phase === 'leaving') {
     show.dip = Math.min(1, show.dip + dt * 3);
@@ -590,7 +615,7 @@ async function begin() {
     put(songs[current], false);
     warmUp(songs);
     setTimeout(() => crackle.ready(), 1500);
-    setTimeout(() => scene?.circuit.warm().then(() => scene.lila.warm()), 2600);
+    setTimeout(() => scene?.circuit.warm().then(() => scene.lila.warm()).then(() => scene.crossing.warm()), 2600);
   }
   document.body.classList.add('lit');
   requestAnimationFrame(frame);

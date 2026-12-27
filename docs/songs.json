@@ -8,6 +8,7 @@
     "kick": 0.476,
     "drums": 11,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/c1/2d/fe/c12dfe8f-cdf6-e179-d69a-8ec35f760266/00602537248681.rgb.jpg/600x600bb.jpg",
+    "credit": { "text": "Car model: Meloque (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/delorean-time-machine-low-poly-a36c5afa1bb24e16a3adfbcf08eb9390" },
     "uploader": "Record Makers"
   },
   {
@@ -72,7 +73,7 @@
     "drums": 17.4,
     "uploader": "LSIMS",
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c6/35/33/c6353341-30ab-16f9-84de-9ec481f1b04b/075679607966.jpg/600x600bb.jpg",
-    "credit": { "text": "Car model: Abu Saif (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/2026-formula-1-car-900b2d93db1b4fd7bfce436067e25287" }
+    "credit": { "text": "Car model: Abu Saif. Driver model: tomkart (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/2026-formula-1-car-900b2d93db1b4fd7bfce436067e25287" }
   },
   {
     "title": "The Child in Us",
@@ -85,5 +86,17 @@
     "uploader": "Custom songs",
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/9e/25/1c/9e251c8a-da56-8fe1-26bf-a53addfa629a/00724384206550.rgb.jpg/600x600bb.jpg",
     "credit": { "text": "3D figures: made with Meshy (CC BY 4.0, modified)", "link": "https://www.meshy.ai" }
+  },
+  {
+    "title": "My Heart Will Go On",
+    "artist": "Céline Dion",
+    "scene": "night_crossing",
+    "soundcloud": "https://soundcloud.com/hamada-helal-14/titanic-my-heart-will-go-on",
+    "bpm": 102.764,
+    "kick": 0.545,
+    "drums": 36,
+    "uploader": "Hamada Ebrahim",
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/ed/9b/75/ed9b75fd-e5af-64aa-1452-4c5390a6991b/5099706321323.jpg/600x600bb.jpg",
+    "credit": { "text": "Ship model: Union (CC BY 4.0, modified)", "link": "https://sketchfab.com/3d-models/rms-titanic-f0a6aa63294f45a2bf330c28502b2b67" }
   }
 ]

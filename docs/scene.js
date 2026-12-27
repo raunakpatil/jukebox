@@ -9,6 +9,9 @@ import { Rave } from './rave.js';
 import { Constellation } from './constellation.js';
 import { Circuit } from './circuit.js';
 import { Lila } from './lila.js';
+import { Crossing } from './liner.js';
+import { Equalizer } from './equalizer.js';
+import { unpack } from './unpack.js';
 import { Shade, KEY } from './shade.js';
 import { LIGHT, REAL, LAMP, SPINE, SLOWLY, natural } from './home.js';
 import { dressDesk, breathe } from './desk.js';
@@ -16,7 +19,8 @@ import { Touch } from './touch.js';
 
 THREE.ColorManagement.enabled = false;
 const { clamp, ease } = night;
-const PALETTES = ['night_drive', 'let_it_happen', 'liquid_chrome', 'warehouse', 'star_panther', 'home', 'grand_prix', 'yugas']; // the order colours are listed in below
+const TAU = Math.PI * 2;
+const PALETTES = ['night_drive', 'let_it_happen', 'liquid_chrome', 'warehouse', 'star_panther', 'home', 'grand_prix', 'yugas', 'night_crossing']; // the order colours are listed in below
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // The shot. Measured off a 1080-wide frame: FOCAL is pixels per unit of tangent, (540, 715) the optical centre.
@@ -66,13 +70,23 @@ function dreaming([r, g, b]) {
   const k = clamp((vivid - 0.5) / 0.3);
   return [0.98 * l + (1.0 * m - 0.98 * l) * k, 0.66 * l + (0.56 * m - 0.66 * l) * k, 1.42 * l + (0.20 * m - 1.42 * l) * k];
 }
-const GRADE = { yugas: dreaming, warehouse: infrared, star_panther: moonlit, home: natural, grand_prix: carbon };
+// The crossing: deep water, and lamplight.
+function offshore([r, g, b]) {
+  const m = Math.max(r, g, b);
+  const l = 0.3 * r + 0.5 * g + 0.2 * b;
+  const vivid = (m - Math.min(r, g, b)) / (m || 1);
+  if (vivid < 0.15) return [r, g, b];
+  const k = clamp((vivid - 0.5) / 0.3);
+  return [0.56 * l + (1.0 * m - 0.56 * l) * k, 0.86 * l + (0.68 * m - 0.86 * l) * k, 1.28 * l + (0.34 * m - 1.28 * l) * k];
+}
+const GRADE = { night_crossing: offshore, yugas: dreaming, warehouse: infrared, star_panther: moonlit, home: natural, grand_prix: carbon };
 const HOME = PALETTES.indexOf('home');
 const SPINES = {
   warehouse: { back: ['#4a120c'], small: '#ffbea0', edge: '#240805' },
   star_panther: { back: ['#0c3226'], small: '#ffe2a0', edge: '#05160f' },
   grand_prix: { back: ['#262a31'], small: '#ffe27a', edge: '#101216' },
   yugas: { back: ['#3a1660'], small: '#ffd9a0', edge: '#1a0930' },
+  night_crossing: { back: ['#0b2440'], small: '#ffe0ae', edge: '#051220' },
   home: { back: SPINE, small: '#fff0d8', edge: '#2a1c12' },
   usual: { back: ['#2a1a55'], small: '#d6c4ff', edge: '#140b2b' },
 };
@@ -148,6 +162,7 @@ export class Scene {
     this.wild = 0;
     this.race = 0;
     this.dream = 0;
+    this.deep = 0;
     this.palette = HOME; // whose colours are up
     this.fade = 1;
     this.pace = 0.9; // how fast they change
@@ -218,6 +233,7 @@ export class Scene {
     this.buildLamps();
     this.buildHouse();
     this.buildCar();
+    this.buildStreaks();
     this.buildRain();
     this.buildDetails();
     dressDesk(this, boxes).forEach((f, i) => this.feet[i].set(...f));
@@ -229,6 +245,7 @@ export class Scene {
     this.panther = new Constellation(this);
     this.circuit = new Circuit(this);
     this.lila = new Lila(this);
+    this.crossing = new Crossing(this);
     this.touch = new Touch(this);
     this.meters.forEach((m, i) => (m.uniforms.uPanel.value = this.circuit.panels[i].map));
     this.buildPost();
@@ -808,8 +825,9 @@ export class Scene {
       this.cityMesh.geometry = this.cityMirror.geometry = g;
       return;
     }
+    this.eq = new Equalizer(this.calm);
     const material = (flip) =>
-      new THREE.ShaderMaterial({ vertexShader: CITY_VERT, fragmentShader: CITY_FRAG, side: THREE.DoubleSide, uniforms: { ...this.shared, uFlip: { value: flip } } });
+      new THREE.ShaderMaterial({ vertexShader: CITY_VERT, fragmentShader: CITY_FRAG, side: THREE.DoubleSide, uniforms: { ...this.shared, uFlip: { value: flip }, uEq9: { value: this.eq.map } } });
     this.cityMesh = this.add(g, material(1));
     this.cityMirror = this.add(g, material(-1), this.mirrorScene);
     this.cityMesh.frustumCulled = this.cityMirror.frustumCulled = false;
@@ -846,25 +864,90 @@ export class Scene {
   }
 
   buildHouse() {
+    // the church in the middle of town: always open
     this.home = new THREE.Group();
     this.platter.add(this.home);
-    const wall = (this.wallMat = this.room({ tint: [1.3, 1.1, 1.1], glow: [0, 0, 0], seed: 60, cell: [0.014, 0.024], wordy: 0, tinted: true }));
-    this.add(boxes([{ size: [0.17, 0.09, 0.125], at: [0, 0.045, 0] }]), wall, this.home);
-    const gable = new THREE.Shape([new THREE.Vector2(-0.083, 0), new THREE.Vector2(0.083, 0), new THREE.Vector2(0, 0.082)]);
-    const roof = new THREE.ExtrudeGeometry(gable, { depth: 0.2, bevelEnabled: false }).translate(0, 0.088, -0.1).rotateY(Math.PI / 2);
-    this.roofMat = this.room({ tint: [1.5, 0.42, 0.4], glow: [0, 0, 0], seed: 61, cell: [0.014, 0.022], wordy: 0, base: 0.7 });
-    this.add(roof, this.roofMat, this.home);
-    this.add(boxes([{ size: [0.024, 0.07, 0.024], at: [0.045, 0.16, -0.025] }]), this.room({ tint: [1, 0.6, 0.6], seed: 62, tinted: true }), this.home);
-    this.panes = new THREE.MeshBasicMaterial({ color: 0x000000 });
-    const w = [];
-    for (const x of [-0.05, 0.05]) w.push({ size: [0.036, 0.036, 0.002], at: [x, 0.05, 0.0635] }, { size: [0.036, 0.036, 0.002], at: [x, 0.05, -0.0635] });
-    for (const s of [-1, 1]) w.push({ size: [0.002, 0.034, 0.04], at: [s * 0.086, 0.05, 0] }, { size: [0.002, 0.026, 0.024], at: [s * 0.086, 0.115, 0] });
-    w.push({ size: [0.028, 0.056, 0.002], at: [0, 0.029, 0.0635] });
-    this.add(boxes(w), this.panes, this.home);
-    this.homeGlow = this.halo([1, 0.55, 0.18], 0.6, V(0, 0.07, 0), this.platter, 0.4);
+    const wall = (this.wallMat = this.room({ tint: [2.05, 1.86, 1.95], glow: [0, 0, 0], seed: 60, cell: [0.012, 0.0205], wordy: 0, tinted: true, base: 0.6 }));
+    const stone = (list) => this.add(boxes(list), wall, this.home);
+    const tent = (w, h, long, x, y, z, turn = 0) => new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-w, 0), new THREE.Vector2(w, 0), new THREE.Vector2(0, h)]), { depth: long, bevelEnabled: false }).translate(0, 0, -long / 2).rotateY(turn).translate(x, y, z);
+    const half = Math.PI / 2;
+    const [T, FRONT] = [0.052, 0.079]; // the tower: how wide, and where its door is
+    const buttress = [-1, 1].flatMap((e) => [-0.086, -0.004, 0.030].flatMap((z) => [{ size: [0.012, 0.066, 0.010], at: [e * 0.048, 0.033, z], tint: 1.15 }, { size: [0.007, 0.018, 0.008], at: [e * 0.0455, 0.074, z], tint: 1.15 }]));
+    const corner = [-1, 1].flatMap((x) => [-1, 1].map((z) => ({ size: [0.010, 0.176, 0.010], at: [x * T / 2, 0.088, FRONT - T / 2 + z * T / 2], tint: 1.22 })));
+    stone([
+      { size: [0.088, 0.086, 0.150], at: [0, 0.043, -0.022] }, { size: [0.152, 0.070, 0.046], at: [0, 0.035, -0.044] },
+      { size: [T, 0.182, T], at: [0, 0.091, FRONT - T / 2] }, ...corner, ...buttress,
+      { size: [T + 0.016, 0.006, T + 0.016], at: [0, 0.112, FRONT - T / 2], tint: 1.5 }, { size: [T + 0.018, 0.008, T + 0.018], at: [0, 0.182, FRONT - T / 2], tint: 1.6 },
+      { size: [0.052, 0.006, 0.022], at: [0, 0.003, FRONT + 0.011], tint: 1.3 }, { size: [0.040, 0.012, 0.012], at: [0, 0.006, FRONT + 0.006], tint: 1.3 },
+    ]);
+    this.add(tent(0.044, 0.056, 0.148, 0, 0.086, -0.022), wall, this.home); // the gables, and then the slates over them
+    this.add(tent(0.023, 0.044, 0.150, 0, 0.070, -0.044, half), wall, this.home);
+    this.add(new THREE.CylinderGeometry(0.036, 0.040, 0.086, 8, 1, false, half, Math.PI).translate(0, 0.043, -0.094), wall, this.home);
+    this.roofMat = this.room({ tint: [0.40, 0.44, 0.80], glow: [0, 0, 0], seed: 61, cell: [0.0105, 0.017], wordy: 0, base: 0.72 });
+    const slates = (w, h, long, x, y, z, turn = 0) => {
+      const list = [-1, 1].map((e) => { const [run, tilt] = [Math.hypot(w, h) + 0.010, Math.atan2(h, w)]; return { size: [run, 0.0045, long], at: [e * (w / 2 + 0.002), h / 2 + 0.0015, 0], lean: -e * tilt }; });
+      this.add(boxes([...list, { size: [0.006, 0.006, long + 0.002], at: [0, h + 0.004, 0], tint: 2 }]).rotateY(turn).translate(x, y, z), this.roofMat, this.home);
+    };
+    slates(0.050, 0.064, 0.154, 0, 0.083, -0.022);
+    slates(0.028, 0.052, 0.164, 0, 0.067, -0.044, half);
+    this.add(new THREE.ConeGeometry(0.043, 0.046, 8, 1, false, half, Math.PI).translate(0, 0.109, -0.094), this.roofMat, this.home);
+    const spire = new THREE.CylinderGeometry(0.0022, 0.0315, 0.128, 8, 6).rotateY(Math.PI / 8).toNonIndexed();
+    spire.computeVertexNormals();
+    this.spireMat = this.room({ tint: [0.46, 0.46, 0.80], glow: [0, 0, 0], seed: 63, cell: [0.0105, 0.017], wordy: 0, base: 0.72 }); // this one has the light right over it
+    this.add(spire.translate(0, 0.250, FRONT - T / 2), this.spireMat, this.home);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) this.add(new THREE.ConeGeometry(0.0070, 0.034, 4).rotateY(Math.PI / 4).translate(x * T / 2, 0.202, FRONT - T / 2 + z * T / 2), this.spireMat, this.home);
 
-    this.smoke = [];
-    for (let i = 0; i < 6; i++) this.smoke.push(this.halo([0.32, 0.36, 0.5], 0.05, V(0, 0, 0), this.scene, 0));
+    // glass: pointed windows, a round one, and a door left open
+    this.panes = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: { ...this.shared, uLit: { value: 0 } },
+      vertexShader: 'attribute vec3 aGlass; varying vec3 q; void main() { q = aGlass; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `${TEXT}
+        varying vec3 q; uniform float uLit;
+        void main() {
+          vec2 g = q.xy / (q.z > 1.5 ? vec2(.0085, .0145) : vec2(.0066, .0090)), c = floor(g), f = g - c; float who = hash(c + q.z * 7.);
+          vec3 col = who < .30 ? vec3(1., .66, .26) : who < .52 ? vec3(.95, .20, .14) : who < .74 ? vec3(.22, .48, 1.) : who < .87 ? vec3(.30, .85, .62) : vec3(1., .88, .62);
+          if (q.z > 1.5) col = vec3(1., .74, .36); else if (q.z > .5) { float r = length(q.xy), a = atan(q.y, q.x) / 6.2831853 * 8.; col = r < .0036 ? vec3(1., .85, .5) : mod(floor(a + .5), 2.) < .5 ? vec3(1., .24, .18) : vec3(.28, .52, 1.); }
+          float lead = q.z > 1.5 ? 1. : smoothstep(0., .12, min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)));
+          float ink = glyph(loose(who), vec2(f.x, f.y), dFdx(g), dFdy(g));
+          gl_FragColor = vec4((col * (.62 + .75 * ink) * (.35 + .65 * lead) * (.9 + .35 * uKick) * uLit + vec3(.02, .02, .035)) * uDip, 1.);
+        }`,
+    });
+    const panes = [];
+    const pane = (w, h, x, y, z, turn = 0, kind = 0) => {
+      const s = new THREE.Shape();
+      if (kind === 1) s.absarc(0, 0, w, 0, Math.PI * 2);
+      else { s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, h * 0.55); s.quadraticCurveTo(w, h * 0.82, 0, h); s.quadraticCurveTo(-w, h * 0.82, -w, h * 0.55); }
+      const g = new THREE.ShapeGeometry(s, 8).toNonIndexed();
+      const p = g.attributes.position.array;
+      panes.push([Float32Array.from(p, (v, i) => (i % 3 === 2 ? kind : v)), g.rotateY(turn).translate(x, y, z).attributes.position.array]);
+    };
+    for (const e of [-1, 1]) {
+      for (const z of [0.013, -0.007 - 0.063]) pane(0.0085, 0.046, e * 0.0446, 0.026, z, e * half);
+      pane(0.0125, 0.046, e * 0.0766, 0.018, -0.044, e * half);
+      pane(0.0085, 0.036, e * (T / 2 + 0.0006), 0.128, FRONT - T / 2, e * half); pane(0.0065, 0.028, e * (T / 2 + 0.0006), 0.060, FRONT - T / 2, e * half);
+      pane(0.0085, 0.040, e * 0.052, 0.018, -0.0206); pane(0.0085, 0.040, e * 0.052, 0.018, -0.0674, Math.PI);
+      pane(0.0075, 0.048, e * 0.0285, 0.022, -0.1235, Math.PI - e * 0.78);
+    }
+    pane(0.0095, 0, 0, 0.088, FRONT + 0.0007, 0, 1); pane(0.0085, 0.036, 0, 0.128, FRONT + 0.0006); pane(0.0085, 0.036, 0, 0.128, FRONT - T - 0.0006, Math.PI);
+    pane(0.0125, 0.052, 0, 0.012, FRONT + 0.0006, 0, 2);
+    const glass = new THREE.BufferGeometry();
+    glass.setAttribute('aGlass', new THREE.BufferAttribute(Float32Array.from(panes.flatMap((p) => [...p[0]])), 3));
+    glass.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(panes.flatMap((p) => [...p[1]])), 3));
+    this.add(glass, this.panes, this.home);
+    this.homeGlow = this.halo([1, 0.55, 0.18], 0.5, V(0, 0.05, 0), this.platter, 0.4);
+
+    // The cross. Fixed to the spire, so it goes round with the building.
+    this.cross = new THREE.Group();
+    this.cross.position.set(0, 0.314, FRONT - T / 2);
+    this.cross.scale.setScalar(0.82);
+    this.home.add(this.cross);
+    this.neon = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    this.core = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    this.add(boxes([{ size: [0.0125, 0.082, 0.0125], at: [0, 0.041, 0] }, { size: [0.052, 0.0125, 0.0125], at: [0, 0.054, 0] }]), this.neon, this.cross);
+    this.add(boxes([{ size: [0.0045, 0.074, 0.002], at: [0, 0.041, 0.0066] }, { size: [0.044, 0.0045, 0.002], at: [0, 0.054, 0.0066] }, { size: [0.0045, 0.074, 0.002], at: [0, 0.041, -0.0066] }, { size: [0.044, 0.0045, 0.002], at: [0, 0.054, -0.0066] }]), this.core, this.cross);
+    this.crossGlow = [this.halo([1, 0.06, 0.03], 0.24, V(0, 0.050, 0), this.cross, 0), this.halo([1, 0.10, 0.05], 0.11, V(0, 0.054, 0), this.cross, 0)];
+    this.crossPool = this.halo([1, 0.05, 0.03], 0.62, V(0, 0.16, 0), this.platter, 0);
 
     this.figure = new THREE.Group();
     const coat = new THREE.MeshBasicMaterial({ color: 0xd99a1c });
@@ -876,37 +959,102 @@ export class Scene {
   buildCar() {
     this.car = new THREE.Group();
     this.platter.add(this.car);
-    // drawn nose-first along +x
-    const paint = new THREE.ShaderMaterial({
-      uniforms: { ...this.shared, uPaint: { value: new THREE.Color(0.9, 0.8, 0.88) } },
-      vertexShader: 'varying vec3 vW, vN; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+    // drawn nose-first along +x: brushed steel, and one or two things that did not come from the factory
+    this.headlights = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    this.taillights = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    const steel = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: { ...this.shared, uFront: { value: this.headlights.color }, uBack: { value: this.taillights.color }, uFlux: (this.flux = { value: 0 }) },
+      vertexShader: 'attribute float aKind; varying vec3 vP, vN, vW, vWN; varying float vKind; void main() { vP = position; vN = normal; vKind = aKind; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vWN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `${TEXT}
-        uniform vec3 uPaint; varying vec3 vW, vN;
+        ${SKIN}
+        uniform vec3 uFront, uBack; uniform float uFlux; varying vec3 vP, vN, vW, vWN; varying float vKind;
         void main() {
-          vec3 n = normalize(vN);
-          vec3 col = uPaint * (.30 + .60 * max(n.y, 0.) + .16 * max(n.z, 0.));
-          col += light(vW, n) * .5;
+          vec3 n = normalize(vWN), v = normalize(cameraPosition - vW); if (dot(n, v) < 0.) n = -n;
+          float k = floor(vKind + .5); vec3 r = reflect(-v, n); vec2 t = skin(vP, vN, vec2(.0052, .0088), 881., .1);
+          vec3 base = vec3(.60, .62, .68); float shine = .9, glass = 0.;
+          if (k == 1. || k == 2.) { base = vec3(.035, .040, .060); shine = 1.; glass = 1.; }
+          else if (k == 3. || k == 4. || k == 14. || k == 18. || k == 20.) { base = vec3(.050, .050, .062); shine = .22; }
+          else if (k == 5.) { base = vec3(.46, .47, .52); shine = .7; }
+          else if (k == 6. || k == 11.) { base = vec3(.12, .12, .15); shine = .35; }
+          else if (k == 7.) { base = vec3(.30, .31, .35); shine = .6; }
+          else if (k == 10.) { base = vec3(.80, .38, .10); shine = .1; }
+          else if (k == 12.) { base = vec3(.85, .10, .06); shine = .4; }
+          else if (k == 15. || k == 17.) { base = vec3(.42, .43, .48); }
+          else if (k == 16.) { base = vec3(.92); shine = .4; }
+          float rim = pow(1. - max(dot(n, v), 0.), 3.), brushed = .90 + .10 * sin(vP.x * 2600.);
+          vec3 room = mix(vec3(.05, .035, .10), vec3(.42, .36, .66), smoothstep(-.1, .75, r.y)) + vec3(.75, .66, .92) * smoothstep(.70, .86, r.y) * .8 + vec3(.90, .20, .62) * exp(-pow((r.y - .22) / .10, 2.)) * smoothstep(.2, -.9, r.z) * .7;
+          vec3 col = base * (.24 + .58 * max(n.y, 0.) + .20 * max(n.z, 0.) + .10 * max(-n.x, 0.)) * (.70 + .62 * t.x) * mix(brushed, 1., glass);
+          col += room * shine * (.20 + .55 * rim + .16 * glass) + base * light(vW, n) * .7;
+          if (k == 13.) col = vec3(.16, .46, 1.) * (.30 + 1.35 * uFlux) * (.75 + .5 * t.x);                       // the bit that makes it a time machine
+          if (k == 19.) col = uFront * 1.25 + .06;
+          if (k == 8.) col = uBack * 1.15; if (k == 9.) col = mix(uBack, uBack.r * vec3(1., .45, .10), .7);
           gl_FragColor = vec4(col * uDip, 1.);
         }`,
     });
-    const slab = (pts, depth, mat, y = 0) => {
-      const s = new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b)));
-      return this.add(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: 0.0022, bevelThickness: 0.0022, bevelSegments: 2 }).translate(0, y, -depth / 2), mat, this.car);
-    };
-    slab([[-0.086, 0.01], [0.087, 0.01], [0.089, 0.019], [0.035, 0.029], [-0.045, 0.031], [-0.086, 0.029]], 0.07, paint);
-    slab([[-0.05, 0.031], [0.036, 0.029], [0.006, 0.049], [-0.032, 0.05]], 0.052, new THREE.MeshBasicMaterial({ color: 0x15101f }));
-    slab([[-0.034, 0.05], [0.004, 0.0495], [0.002, 0.052], [-0.031, 0.0525]], 0.047, paint);
-    this.add(
-      boxes([-1, 1].flatMap((s) => [{ size: [0.026, 0.02, 0.008], at: [0.052, 0.011, s * 0.036] }, { size: [0.026, 0.02, 0.008], at: [-0.053, 0.011, s * 0.036] }])),
-      new THREE.MeshBasicMaterial({ color: 0x07050c }),
-      this.car,
-    );
-    this.headlights = new THREE.MeshBasicMaterial({ color: 0x000000 });
-    this.taillights = new THREE.MeshBasicMaterial({ color: 0x000000 });
-    this.add(boxes([-1, 1].map((s) => ({ size: [0.004, 0.006, 0.017], at: [0.0895, 0.018, s * 0.024] }))), this.headlights, this.car);
-    this.add(boxes([{ size: [0.004, 0.008, 0.064], at: [-0.0885, 0.021, 0] }]), this.taillights, this.car);
-    this.lampFront = this.halo([1, 0.92, 0.75], 0.16, V(0.105, 0.022, 0), this.car, 0.6);
-    this.lampRear = this.halo([1, 0.12, 0.06], 0.17, V(-0.1, 0.022, 0), this.car, 0.6);
+    unpack('delorean', 250000).then((g) => { this.add(g, steel, this.car); this.gl.compileAsync(this.car, this.camera, this.scene).catch(() => {}); }).catch((e) => console.warn('No car tonight.', e));
+    this.fluxGlow = this.halo([0.20, 0.50, 1], 0.17, V(-0.055, 0.045, 0), this.car, 0);
+    this.lampFront = this.halo([1, 0.92, 0.75], 0.16, V(0.108, 0.026, 0), this.car, 0.6);
+    this.lampRear = this.halo([1, 0.12, 0.06], 0.17, V(-0.103, 0.028, 0), this.car, 0.6);
+  }
+
+  // Two red lines, all the way back along the road: a long exposure of the tail lights.
+  buildStreaks() {
+    const n = (this.streakN = 72);
+    const strips = [[-1, 0.0115, 0.030, 1], [1, 0.0115, 0.030, 1], [-1, 0.034, 0.0092, 0.42], [1, 0.034, 0.0092, 0.42]]; // which light, how wide, how high, how bright: and the same again on the road
+    const g = new THREE.BufferGeometry();
+    const [way, index] = [[], []];
+    strips.forEach(([, , , bright], k) => {
+      for (let i = 0; i <= n; i++) for (const e of [-1, 1]) way.push(i / n, e, bright);
+      for (let i = 0; i < n; i++) { const a = (k * (n + 1) + i) * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    });
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(way.length), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aWay', new THREE.BufferAttribute(Float32Array.from(way), 3));
+    g.setIndex(index);
+    this.streaks = this.add(g, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, // red on a golden street has to cover some of the gold
+      uniforms: { ...this.shared, uOn: { value: 0 }, uLong: { value: 0 } },
+      vertexShader: 'attribute vec3 aWay; varying vec3 q; void main() { q = aWay; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `${TEXT}
+        varying vec3 q; uniform float uOn, uLong;
+        void main() {
+          float u = q.x, d = abs(q.y), road = step(q.z, .9);
+          float tail = pow(1. - u, .85) * smoothstep(0., .012, u), beat = .82 + .55 * uKick * exp(-pow((u - .10) / .16, 2.));
+          vec2 g = vec2(u * uLong / .0072, q.y * .5 + .5); vec2 t = text(vec2(g.x, g.y * 1.) + 40., dFdx(g), dFdy(g), 891., 0.);  // written, if you look closely
+          float core = exp(-d * d * 26.), glow = exp(-d * d * 3.0) * (1. - d), k = tail * beat * uOn;
+          vec3 line = vec3(1., .015, .045) * glow * 2.1 + vec3(1., .46, .42) * core * (1. - .55 * u) * (.95 + .5 * t.x);
+          vec3 wet = vec3(1., .02, .07) * exp(-d * d * 3.) * (1. - d) * (.45 + 1.1 * t.x);
+          gl_FragColor = vec4(mix(line, wet * q.z, road) * k * uDip, clamp(mix(glow * 1.15 + core * .3, glow * .55, road) * k, 0., .92));
+        }`,
+    }), this.platter);
+    this.streaks.frustumCulled = false;
+    this.streaks.renderOrder = 3;
+    this.strips = strips;
+  }
+
+  // Where the car has been: q is how far round it is, in laps.
+  trail(q, long) {
+    const { strips, streakN: n } = this;
+    const p = this.streaks.geometry.attributes.position;
+    const row = [];
+    let at = q;
+    for (let i = 0; i <= n; i++) {
+      const [x, y] = night.road(at);
+      const [x1, y1] = night.road(at + 0.004);
+      const [x0, y0] = night.road(at - 0.004);
+      const l = Math.hypot(x1 - x0, y1 - y0) || 1;
+      row.push([x, y, (x1 - x0) / l, (y1 - y0) / l]);
+      at -= (long / n) * (0.008 / l); // l is how much road there is in eight thousandths of a lap
+    }
+    let k = 0;
+    for (const [e, wide, high] of strips) {
+      for (let i = 0; i <= n; i++) {
+        const [x, y, dx, dy] = row[i];
+        const out = 0.026 + e * 0.0245;                                      // to the right of the middle of the road
+        for (const s of [-1, 1]) { const o = out + s * wide * (1 - 0.35 * (i / n)); p.setXYZ(k++, x + dy * o, high - (high > 0.02 ? 0.010 * (i / n) : 0), -(y - dx * o)); }
+      }
+    }
+    p.needsUpdate = true;
   }
 
   buildRain() {
@@ -1128,6 +1276,7 @@ export class Scene {
     this.mercury.resize(this.shared.uRes.value.x, this.shared.uRes.value.y, s * ratio);
     this.panther.resize(s * ratio, this.shared.uRes.value.x, this.shared.uRes.value.y);
     this.circuit.resize(s * ratio, this.shared.uRes.value.x, this.shared.uRes.value.y);
+    this.crossing.resize(s * ratio, this.shared.uRes.value.x, this.shared.uRes.value.y);
     this.hang();
   }
 
@@ -1143,7 +1292,8 @@ export class Scene {
     const prowling = !home && song.scene === 'star_panther';
     const racing = !home && song.scene === 'grand_prix';
     const told = !home && song.scene === 'yugas';
-    const other = liquid || hot || loud || prowling || racing || told;
+    const sailing = !home && song.scene === 'night_crossing';
+    const other = liquid || hot || loud || prowling || racing || told || sailing;
     const sec = other ? 0 : seconds;
     const bye = other ? 0 : after;
     // every colour in the room slides over to the new record's
@@ -1165,6 +1315,7 @@ export class Scene {
     this.wild = slide(this.wild, prowling);
     this.race = slide(this.race, racing);
     this.dream = slide(this.dream, told);
+    this.deep = slide(this.deep, sailing);
     this.rest = slide(this.rest, home);
     // the words on the walls and the front records come along a little at a time
     if (this.words && this.words.done < WORD_ROWS) {
@@ -1190,8 +1341,9 @@ export class Scene {
     const wild = ease(0, 1, this.wild);
     const race = ease(0, 1, this.race);
     const dream = ease(0, 1, this.dream);
-    u.uRoom.value = Math.max(this.wet.value, mood, heat, hall, wild, race, dream, ease(0, 1, this.rest));
-    this.floor.visible = Math.max(mood, heat, hall, wild, race, dream) < 0.995;
+    const deep = ease(0, 1, this.deep);
+    u.uRoom.value = Math.max(this.wet.value, mood, heat, hall, wild, race, dream, deep, ease(0, 1, this.rest));
+    this.floor.visible = Math.max(mood, heat, hall, wild, race, dream, deep) < 0.995;
     this.currents.step({ dt, resumed, bye: after, time: liquid ? time : -9, song, away, show: mood, moving: liquid && moving, turn: vinylTurn });
 
     // the arm, and where its needle is
@@ -1210,6 +1362,7 @@ export class Scene {
     this.panther.step({ dt, s: prowling ? seconds : 0, bye: prowling ? after : 0, time: prowling ? time : 0, song, away: prowling ? away : 0, show: wild, turn: vinylTurn, kick, needle: groove });
     this.circuit.step({ on: racing, s: seconds, bye: after, time, away: racing ? away : 0, show: race, turn: vinylTurn, kick, needle: groove, now });
     this.lila.step({ dt, on: told, s: seconds, bye: after, time, away: told ? away : 0, show: dream, turn: vinylTurn, kick, needle: groove });
+    this.crossing.step({ dt, on: sailing, s: seconds, bye: after, time, away: sailing ? away : 0, show: deep, needle: groove });
     // the shelf hops along in eighths
     if (heat > 0) {
       const n = Math.floor(((time - song.kick) * song.bpm) / 30);
@@ -1221,6 +1374,7 @@ export class Scene {
       }
     }
     f.uMelt.value = night.melted(sec, bye) * here;
+    if (!home && !other) this.eq.step({ dt, time, song, kick, playing });
 
     // the street
     const street = this.street.image.data;
@@ -1269,9 +1423,19 @@ export class Scene {
     this.car.visible = present > 0.01;
     this.headlights.color.setRGB(1, 0.96, 0.84).multiplyScalar((0.15 + 0.85 * engine * Math.min(1.25, flash + 0.2)) * dip);
     this.taillights.color.setRGB(1, 0.16, 0.1).multiplyScalar((0.25 + 0.75 * engine) * dip);
+    this.flux.value = engine * (0.35 + 0.75 * kick);
+    this.fluxGlow.material.opacity = 0.5 * this.flux.value * dip;
     this.lampFront.material.opacity = 0.75 * flash * engine * dip;
     this.lampFront.scale.setScalar(0.13 + 0.12 * kick);
     this.lampRear.material.opacity = (0.35 + 0.5 * braking) * engine * dip;
+    // the streaks start at the tail lights, and are as long as it is fast
+    const laps = q - 0.086 / (TAU * Math.hypot(cx, cy));
+    const pace = clamp((q - night.driven(sec - 0.25)) * 4 * TAU * Math.hypot(cx, cy) / 0.24);
+    const long = Math.min(1.25 * (0.35 + 0.65 * pace), Math.max(0, q) * TAU * 0.83 + 0.001);
+    this.streaks.visible = engine > 0.01 && present > 0.5;
+    if (this.streaks.visible) this.trail(laps, long);
+    this.streaks.material.uniforms.uOn.value = engine * (1.05 + 0.45 * braking);
+    this.streaks.material.uniforms.uLong.value = long;
     f.uCar.value.set(cx + ox, cy + oy, heading, 0);
     f.uCarOn.value = engine;
     f.uBrake.value = braking;
@@ -1282,19 +1446,19 @@ export class Scene {
     f.uHouse.value = porch * up;
     this.home.visible = up > 0.01;
     this.home.scale.set(1.12, 1.12 * Math.max(0.01, up * (1 + 0.25 * Math.sin(up * Math.PI))), 1.12);
-    this.roofMat.uniforms.uGlow.value.setRGB(0.3, 0.055, 0.03).multiplyScalar(0.35 + 0.65 * porch);
-    this.wallMat.uniforms.uGlow.value.setRGB(0.5, 0.32, 0.18).multiplyScalar(porch);
-    this.panes.color.setRGB(1, 0.86, 0.58).multiplyScalar((0.06 + 0.94 * porch) * dip);
-    this.homeGlow.material.opacity = 0.4 * porch * up * dip;
-    for (let i = 0; i < this.smoke.length; i++) {
-      const p = (now * 0.16 + i / this.smoke.length) % 1;
-      const m = this.smoke[i];
-      const hx = 0.045 * c - 0.025 * s;
-      const hy = 0.045 * s + 0.025 * c;
-      m.position.set(hx + 0.05 * p * Math.sin(now * 0.4 + i), 0.2 + 0.24 * p, -hy);
-      m.scale.setScalar(0.04 + 0.11 * p);
-      m.material.opacity = 0.34 * Math.sin(Math.PI * p) * porch * up * dip;
-    }
+    this.wallMat.uniforms.uGlow.value.setRGB(0.34, 0.20, 0.17).multiplyScalar(porch);
+    this.panes.uniforms.uLit.value = 1.75 * porch;
+    this.homeGlow.material.opacity = 0.30 * porch * up * dip;
+    // neon: it stutters once when it is switched on, and then it breathes with the kick
+    const lit = ease(5.6, 6.6, sec) * (1 - ease(1.7, 2.1, bye)) * here;
+    const hum = lit * (lit < 1 && !this.calm ? 0.55 + 0.45 * Math.sign(Math.sin(sec * 23)) : 1) * (0.80 + 0.30 * kick);
+    this.neon.color.setRGB(1.25, 0.035, 0.02).multiplyScalar((0.05 + 0.95 * hum) * dip);
+    this.core.color.setRGB(1.9, 0.30, 0.22).multiplyScalar(hum * dip);
+    this.crossGlow[0].material.opacity = 0.85 * hum * dip;
+    this.crossGlow[1].material.opacity = 0.60 * hum * dip;
+    this.crossPool.material.opacity = 0.20 * hum * dip;
+    this.spireMat.uniforms.uGlow.value.setRGB(0.62, 0.030, 0.025).multiplyScalar(0.05 + 0.95 * hum);
+    this.roofMat.uniforms.uGlow.value.setRGB(0.16, 0.014, 0.014).multiplyScalar(hum);
     const wait = night.someone(sec, bye) * here;
     const wave = night.nearHome(sec) * engine; // hello, and goodbye
     this.figure.visible = wait > 0.01;
@@ -1341,6 +1505,7 @@ export class Scene {
     this.mercury.render();
     this.panther.reflect();
     this.circuit.reflect();
+    this.crossing.reflect();
     this.gl.setRenderTarget(this.mirror);
     this.gl.setClearColor(0x000000, 1);
     this.gl.clear();

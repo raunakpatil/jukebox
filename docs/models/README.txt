@@ -24,6 +24,18 @@ Changes: simplified from 2.2 million triangles to 16 thousand; wings, floor and
 wheels rebuilt; helmet added; ten made-up liveries painted on in the shader.
 
 
+driver.bin and driver.jpg
+
+Based on "Race Car Driver - Low Poly" by tomkart
+https://sketchfab.com/3d-models/race-car-driver-low-poly-0fedfae53537473ba2ee3d9b722e0c66
+
+Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: brand names removed; textures packed into one; edges rounded; joints
+added; three made-up suits and names painted on in the shader; new poses.
+
+
 yugas (16 figures)
 
 Generated with Meshy (https://www.meshy.ai) from pictures made for this page
@@ -33,3 +45,27 @@ https://creativecommons.org/licenses/by/4.0/
 
 Changes: simplified to 12 to 22 thousand triangles each, textures reduced,
 split into moving parts, new light, new movement.
+
+
+liner.bin
+
+Based on "RMS Titanic" by Union
+https://sketchfab.com/3d-models/rms-titanic-f0a6aa63294f45a2bf330c28502b2b67
+
+Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: simplified from 744 thousand triangles to 85 thousand; everything
+inside and under water removed; shadows baked in; repainted and lit in the
+shader; also redrawn as points of light.
+
+
+delorean.bin
+
+Based on "Delorean - time machine - low poly" by Meloque
+https://sketchfab.com/3d-models/delorean-time-machine-low-poly-a36c5afa1bb24e16a3adfbcf08eb9390
+
+Licence: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: repacked; new steel, glass and lights painted on in the shader.

@@ -5,6 +5,7 @@ import { TEXT, SKIN } from './glyphs.js';
 import { Mirror } from './water.js';
 import * as gp from './grand_prix.js';
 import { clamp, ease } from './night_drive.js';
+import * as drivers from './drivers.js';
 
 const TAU = Math.PI * 2;
 const LEVEL = 0.0085;
@@ -373,13 +374,18 @@ const STEP_FRAG = /* glsl */ `
 ${TEXT}
 ${SKIN}
 ${SKY}
-uniform float uDigit; varying vec3 vP, vW;
+uniform float uDigit; uniform vec2 uStood7[3]; varying vec3 vP, vW;
 void main() {
   vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); vec2 t = skin(vP, n, vec2(.0085, .0145), 761. + uDigit, .3);
   vec3 col = mix(vec3(.90, .90, .88), vec3(.95, .74, .05), step(uDigit, 1.5));
   vec2 g = (vP.xy / ${TALL.toFixed(2)} - vec2(0., -.0285)) / vec2(.034, .050) + .5;
   if (n.z > .5) { float ink = glyph(48. + uDigit, clamp(g, 0., 1.), dFdx(vP.xy) / vec2(.034, .050) / ${TALL.toFixed(2)}, dFdy(vP.xy) / vec2(.034, .050) / ${TALL.toFixed(2)}) * step(0., g.x) * step(g.x, 1.) * step(0., g.y) * step(g.y, 1.); col = mix(col, vec3(.04), ink); }
   else col = vec3(.12, .125, .14);
+  vec2 e = .063 * ${TALL.toFixed(2)} - abs(n.y > .5 ? vP.xz * vec2(1., .969) : n.z > .5 ? vP.xx : vP.zz); vec3 metal = uDigit < 1.5 ? vec3(1.25, .86, .22) : uDigit < 2.5 ? vec3(.92, .96, 1.05) : vec3(.95, .52, .26);
+  if (n.y > .5) {
+    float near = 1.; for (int i = 0; i < 3; i++) near = min(near, smoothstep(.006, .044, length((vW.xz - uStood7[i]) * vec2(1., 1.25)))); // they are standing on it
+    col = mix(col, metal * .9, step(min(e.x, e.y), .0050)); col = mix(col, vec3(.045), step(.0090, min(e.x, e.y)) * step(min(e.x, e.y), .0105)); col *= .34 + .66 * near;
+  } else { col = mix(col, metal, step(-.0085, vP.y)); col = mix(col, vec3(.05), step(vP.y, -.0085) * step(-.0105, vP.y)); }
   gl_FragColor = vec4(col * outside(vW, n) * (.62 + .62 * t.x) * 1.15 * uDip, uShow7);
 }`;
 
@@ -399,6 +405,20 @@ void main() {
   if (vW.y < .004) discard;
   vec2 t = skin(vP, vN, vec2(.0085, .0145), 771., .35);
   vec3 col = vInk.rgb * outside(vW, normalize(vWN)) * (.58 + .85 * t.x + .2 * t.x * t.y) * 1.2 + vInk.rgb * vInk.a * uLamps7 * 1.6;
+  gl_FragColor = vec4(col * uDip, uShow7);
+}`;
+// Gold, glass and foil: things that are mostly a picture of the lamps.
+const GLOSS_FRAG = /* glsl */ `
+${TEXT}
+${SKIN}
+${SKY}
+varying vec3 vP, vN, vW, vWN; varying vec4 vInk;
+void main() {
+  vec3 n = normalize(vWN), v = normalize(cameraPosition - vW), r = reflect(-v, n); vec2 t = skin(vP, vN, vec2(.050, .085), 791., .3);
+  float rim = pow(1. - max(dot(n, v), 0.), 3.), a = atan(r.x, r.z);
+  float room = .10 + .34 * smoothstep(-.2, .9, r.y) + .95 * smoothstep(.60, .74, r.y) * (.55 + .45 * cos(a * 6.)) + .55 * smoothstep(.02, .10, r.y) * smoothstep(.34, .20, r.y);
+  vec3 lamp = uSky7 * .8 + uSun7 * .8 + uLamps7 * vec3(.95, .97, 1.);
+  vec3 col = vInk.rgb * outside(vW, n) * (.62 + .60 * t.x) * mix(1.25, .42, vInk.a) + lamp * room * vInk.a * mix(vec3(.55), vInk.rgb * 1.7, step(.75, vInk.a)) + lamp * rim * .30 * vInk.a;
   gl_FragColor = vec4(col * uDip, uShow7);
 }`;
 const PANEL_FRAG = 'precision highp float; uniform sampler2D uPic; uniform float uDip, uShow7; varying vec2 q; void main() { gl_FragColor = vec4((gl_FrontFacing ? texture2D(uPic, q).rgb * 1.15 : vec3(.05, .052, .06)) * uDip, uShow7); }';
@@ -501,7 +521,13 @@ export class Circuit {
     this.tags = CARS.map(({ name }) => this.tag(name));
     this.panels = [new Sign(256, 176), new Sign(256, 176)];
     this.fields = new Map();
-    this.ready = loadCar().then((car) => this.park(car)).catch((e) => console.warn('No cars tonight.', e));
+    this.ready = Promise.all([
+      loadCar().then((car) => this.park(car)).catch((e) => console.warn('No cars tonight.', e)),
+      drivers.load().then((model) => {
+        this.trio = [0, 1, 2].map((i) => new drivers.Driver(model, (v, f, u) => this.shader(v, f, u), SKY, CARS[i]));
+        for (const d of this.trio) this.add(d.mesh, 5).visible = false;
+      }).catch((e) => console.warn('Nobody for the podium.', e)),
+    ]);
   }
 
   shader(vertexShader, fragmentShader, extra = {}, more = {}) {
@@ -693,13 +719,36 @@ export class Circuit {
     this.stage = new THREE.Group();
     this.group.add(this.stage);
     this.steps = [[0, 0.112, 1], [-0.128, 0.078, 2], [0.128, 0.054, 3]].map(([x, h, n]) => [x * TALL, h * TALL, n]);
-    for (const [x, h, n] of this.steps) this.S.cast(this.add(new THREE.Mesh(new THREE.BoxGeometry(0.126 * TALL, 0.3 * TALL, 0.13 * TALL).translate(0, -0.15 * TALL, 0), this.shader(FLAT, STEP_FRAG, { uDigit: { value: n } })), 5, this.stage)).position.set(x, h, 0);
-    const cup = new THREE.LatheGeometry([[0.001, 0], [0.30, 0], [0.30, 0.10], [0.10, 0.18], [0.07, 0.42], [0.16, 0.52], [0.34, 0.72], [0.40, 1.0], [0.36, 1.0], [0.30, 0.74], [0.001, 0.58]].map((p) => new THREE.Vector2(...p)), 28);
-    const ear = (s) => new THREE.TorusGeometry(0.15, 0.030, 8, 18).translate(s * 0.44, 0.80, 0);
-    this.cup = this.solid([[cup, [1.0, 0.70, 0.16], 0.4], [ear(1), [1.0, 0.70, 0.16], 0.4], [ear(-1), [1.0, 0.70, 0.16], 0.4]]);
-    this.cup.material = this.solidPaint.clone();
-    this.cup.material.uniforms = { ...this.S.shared, ...this.u, uLaid7: { value: 9 } };
+    this.stood = { value: [0, 1, 2].map(() => new THREE.Vector2(9, 9)) };
+    for (const [x, h, n] of this.steps) this.S.cast(this.add(new THREE.Mesh(new THREE.BoxGeometry(0.126 * TALL, 0.3 * TALL, 0.13 * TALL).translate(0, -0.15 * TALL, 0), this.shader(FLAT, STEP_FRAG, { uDigit: { value: n }, uStood7: this.stood })), 5, this.stage)).position.set(x, h, 0);
+    const turned = (list, n = 40, flute = 0) => {
+      const g = new THREE.LatheGeometry(new THREE.SplineCurve(list.map((p) => new THREE.Vector2(...p))).getPoints(list.length * 5), n);
+      if (flute) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]; const k = 1 + 0.07 * Math.max(0, Math.cos(Math.atan2(x, z) * flute)) * clamp((y - 0.46) * 9) * clamp((0.80 - y) * 9); p.setXYZ(i, x * k, y, z * k); } g.computeVertexNormals(); }
+      return g;
+    };
+    const gloss = this.shader(SOLID_VERT, GLOSS_FRAG); gloss.uniforms.uLaid7 = { value: 9 };
+    const [gold, pale] = [[1.0, 0.62, 0.13, 1], [1.0, 0.80, 0.42, 1]];
+    const ear = (e) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.20, 0.56], [0.36, 0.55], [0.50, 0.68], [0.55, 0.88], [0.47, 1.00], [0.385, 0.93]].map(([x, y]) => V(x * e, y, 0))), 26, 0.026, 8);
+    const metal = (g, [x, y, z, a]) => [g, [x, y, z], a];
+    const band = (y, r0, h, k = 32) => new THREE.CylinderGeometry(r0, r0, h, k).translate(0, y, 0);
+    this.cup = this.solid([
+      [new THREE.CylinderGeometry(0.235, 0.26, 0.15, 8).translate(0, 0.075, 0), [0.035, 0.03, 0.035], 0.5], metal(new THREE.BoxGeometry(0.20, 0.075, 0.02).translate(0, 0.078, 0.236), pale), metal(band(0.158, 0.225, 0.018), pale),
+      metal(turned([[0.20, 0.165], [0.19, 0.185], [0.10, 0.215], [0.052, 0.28], [0.050, 0.31], [0.094, 0.335], [0.094, 0.355], [0.050, 0.38], [0.052, 0.41], [0.105, 0.445], [0.215, 0.51], [0.292, 0.62], [0.318, 0.76], [0.316, 0.90], [0.345, 1.03], [0.352, 1.04], [0.330, 1.03], [0.296, 0.90], [0.27, 0.74], [0.02, 0.60]], 64, 16), gold),
+      metal(new THREE.TorusGeometry(0.322, 0.013, 8, 48).rotateX(Math.PI / 2).translate(0, 0.825, 0), pale), metal(new THREE.TorusGeometry(0.348, 0.014, 8, 48).rotateX(Math.PI / 2).translate(0, 1.035, 0), pale),
+      metal(ear(1), pale), metal(ear(-1), pale)]);
+    this.cup.material = gloss;
     this.add(this.cup, 5);
+    // a big one each. Heel at nought, mouth at one, and the paper goes round the front of it.
+    const [glass, foil, paper] = [[0.020, 0.085, 0.040, 0.55], [1.0, 0.66, 0.17, 1], [0.92, 0.88, 0.76, 0]];
+    this.bottles = [0, 1, 2].map((k) => {
+      const b = this.solid([metal(turned([[0.01, 0.015], [0.10, 0.004], [0.146, 0.02], [0.152, 0.06], [0.152, 0.30], [0.150, 0.46], [0.128, 0.56], [0.080, 0.655], [0.058, 0.72], [0.052, 0.78]], 30), glass),
+        metal(turned([[0.066, 0.690], [0.060, 0.74], [0.055, 0.84], [0.054, 0.90], [0.068, 0.925], [0.068, 0.955], [0.054, 0.965], [0.054, 0.998], [0.036, 1.0]], 24), foil),
+        [band(0.265, 0.1555, 0.24), paper.slice(0, 3), 0], metal(band(0.392, 0.1562, 0.012), foil), metal(band(0.140, 0.1562, 0.012), foil), [band(0.265, 0.1570, 0.060), [[0.72, 0.03, 0.03], [0.03, 0.03, 0.035], [0.03, 0.10, 0.45]][k], 0],
+        [band(0.585, 0.112, 0.030, 24), paper.slice(0, 3), 0]]);
+      b.material = gloss;
+      b.visible = false;
+      return this.add(b, 5);
+    });
     const round = new THREE.CapsuleGeometry(1, 1, 5, 12);
     const p = round.attributes.position;
     const end = new Float32Array(p.count);
@@ -1175,7 +1224,8 @@ export class Circuit {
     this.stage.visible = rise > 0.001;
     this.cup.visible = false;
     u.uMouth7.value.forEach((m) => (m.w = 0));
-    if (!this.stage.visible) return;
+    for (const o of [...(this.trio ?? []).map((d) => d.mesh), ...this.bottles]) o.visible = false;
+    if (!this.stage.visible || !this.trio) return;
     const sink = -0.14 * TALL * (1 - rise);
     const fold = ease(0.05, 0.60, here); // when it all goes back into the record, so do they
     if (fold < 0.02) { this.stage.visible = false; return; }
@@ -1187,7 +1237,7 @@ export class Circuit {
       if (beat < land - 1) return;
       // one jump, from the cockpit to the step
       const fly = clamp(beat - (land - 1));
-      const h = lerp(0.065, 0.150 * TALL, ease(0, 0.9, fly)) * fold;
+      const h = lerp(0.065, 0.172 * TALL, ease(0, 0.9, fly)) * fold;
       const car = this.spots[who];
       const at = this.out(car.x, car.y, 0.03).lerp(V(x, LEVEL + sink + top, 0.004), fly).add(V(0, 0.17 * 4 * fly * (1 - fly), 0));
       const c = CARS[who];
@@ -1195,41 +1245,53 @@ export class Circuit {
       const pulse = Math.abs(Math.sin(beat * Math.PI));
       const pop = [G.cork, G.cork + 1.25, G.cork + 2.25][k];
       const bottle = beat > G.cup + 0.9;
-      let hop = since > 0 && !bottle ? 0.045 * pulse : 0;
-      let hands;
-      let lean = 0;
-      const face = [0, 0.32, -0.32][k] * (bottle ? 1.2 : 0.6);
-      if (since < 1.2) hands = [[-0.20, 0.98, 0.02], [0.20, 0.98, 0.02]]; // up!
-      else if (k === 0 && !bottle) {
-        const lift = ease(G.cup - 1, G.cup, beat);
-        hands = [[-0.085, 0.66 + 0.44 * lift, 0.17 - 0.12 * lift], [0.085, 0.66 + 0.44 * lift, 0.17 - 0.12 * lift]];
-        hop = 0.05 * pulse * lift;
-      } else if (!bottle) { const a = beat % 1 < 0.5 ? 0.045 : 0.10; hands = [[-a, 0.68, 0.20], [a, 0.68, 0.20]]; } // clapping, on the beat
-      else {
-        const shake = beat < pop ? 0.05 * Math.sin(beat * Math.PI * 4) : 0.012 * Math.sin(beat * Math.PI * 2);
+      const down = since > 0 ? Math.exp(-3.2 * since) * Math.cos(since * 7) : 0; // the knees take it
+      const o = { at, h, face: [0, 0.34, -0.34][k], crouch: 0.012 + 0.10 * Math.max(0, down), tuck: Math.sin(Math.PI * clamp(fly)) * (fly < 1 ? 1 : 0), sway: 0.035 * Math.sin(beat * Math.PI / 2 + k), look: 0.22 * Math.sin(beat * 0.55 + k * 2.1), nod: 0.05 * Math.cos(beat * Math.PI * 2), wide: 0.012 };
+      const side = Math.sin(beat * Math.PI / 2 + k * 1.3);
+      let hop = 0;
+      if (since < 0) o.hands = [[-0.20, 0.96, 0.04], [0.20, 0.96, 0.04]];
+      else if (since < 1.6 || (k === 0 && beat < G.cup - 1.5)) { // fists, on the beat
+        const up = 0.06 * pulse;
+        o.hands = [[-0.17, 1.02 + up, 0.03], [0.17, 1.02 + up, 0.03]]; hop = 0.05 * pulse; o.nod = -0.18; o.lean = -0.06;
+      } else if (k === 0 && !bottle) {
+        const lift = ease(G.cup - 0.9, G.cup, beat);
+        o.hands = [[-0.075, 0.67 + 0.40 * lift, 0.19 - 0.13 * lift], [0.075, 0.67 + 0.40 * lift, 0.19 - 0.13 * lift]];
+        hop = 0.05 * pulse * lift; o.nod = lerp(0.25, -0.30, lift); o.look = 0; o.lean = -0.08 * lift;
+      } else if (!bottle) { // clapping, on the beat, and looking at whoever is getting something
+        const a = 0.028 + 0.060 * (1 - Math.abs(Math.cos(beat * Math.PI)) ** 0.5);
+        o.hands = [[-a, 0.72, 0.20], [a, 0.72, 0.20]]; o.look = [0, 0.45, -0.45][k];
+      } else {
+        const shake = beat < pop ? 0.045 * Math.sin(beat * Math.PI * 4) : 0.010 * Math.sin(beat * Math.PI * 2);
         const out = ease(pop - 0.3, pop, beat);
-        hands = [[-0.03, 0.60 + shake + 0.10 * out, 0.17 + 0.03 * out], [0.05, 0.70 + shake + 0.14 * out, 0.19 + 0.05 * out]];
-        hop = beat > pop ? 0.03 * pulse : 0;
-        lean = -0.05 * out;
+        o.hands = [[-0.035, 0.57 + shake + 0.10 * out, 0.175 + 0.02 * out], [0.045, 0.71 + shake + 0.13 * out, 0.205 + 0.04 * out]];
+        o.twist = out * (k === 0 ? 0.42 * Math.sin((beat - pop) * Math.PI / 4 + 0.9) : [0, 0.25, -0.25][k] + 0.12 * side);
+        o.lean = 0.10 * (1 - out) - 0.10 * out; o.crouch += 0.035 * (1 - out) + 0.012 * pulse; o.nod = lerp(0.30, -0.12, out); o.wide = 0.03;
+        hop = beat > pop ? 0.02 * pulse : 0;
+        if (out > 0) { o.hands = o.hands.map(([x, y, z]) => [x * Math.cos(o.twist) + z * Math.sin(o.twist), y, z * Math.cos(o.twist) - x * Math.sin(o.twist)]); }
       }
-      const [lh, rh] = this.figure({ at, h, face, suit: c.paint, trim: c.trim, skin: [[0.74, 0.52, 0.38], [0.86, 0.66, 0.54], [0.46, 0.30, 0.21]][k], hair: [[0.06, 0.04, 0.03], [0.55, 0.38, 0.18], [0.05, 0.04, 0.04]][k], cap: beat > land + 0.2 ? [0.06, 0.06, 0.07] : undefined, hands, lean, hop, sway: 0.03 * Math.sin(beat * Math.PI) });
+      at.y += hop * h;
+      this.trio[who].mesh.visible = true;
+      this.stood.value[k].set(at.x, at.z + 0.006);
+      const [lh, rh] = this.trio[who].pose(o);
+      const tall = TALL * fold;
       if (k === 0 && beat > G.cup - 1.6) {
         // the cup: into his hands, over his head, then down by his feet for the important part
-        const down = ease(G.cup + 0.7, G.cup + 1.1, beat);
-        const held = lh.clone().add(rh).multiplyScalar(0.5).add(V(0, -0.012 * TALL * fold, 0));
+        const set = ease(G.cup + 0.7, G.cup + 1.1, beat);
+        const held = lh.clone().add(rh).multiplyScalar(0.5).add(V(0, -0.024 * tall, 0));
         this.cup.visible = true;
-        this.cup.position.copy(held.lerp(V(x + 0.040 * TALL * fold, LEVEL + sink + top, 0.045 * TALL * fold), down));
-        this.cup.scale.setScalar(0.050 * TALL * fold * ease(G.cup - 1.6, G.cup - 1.1, beat));
+        this.cup.position.copy(held.lerp(V(x + 0.040 * tall, LEVEL + sink + top, 0.042 * tall), set));
+        this.cup.scale.setScalar(0.058 * tall * ease(G.cup - 1.6, G.cup - 1.1, beat));
       }
       if (bottle) {
         const dir = rh.clone().sub(lh).normalize();
         const out = ease(pop - 0.3, pop, beat);
         const aim = k === 0 ? V(Math.sin((beat - pop) * Math.PI / 4 + 0.9) * 0.95, 1.0, 0.45) : V(k === 1 ? 0.95 : -0.95, 0.95, 0.10);
-        dir.lerp(aim.normalize(), 0.75 * out).normalize();
-        const heel = lh.clone().addScaledVector(dir, -0.012 * TALL * fold);
-        const neck = heel.clone().addScaledVector(dir, 0.040 * TALL * fold);
-        const mouth = neck.clone().addScaledVector(dir, 0.020 * TALL * fold);
-        this.limb(heel, neck, 0.0092 * TALL * fold, 0.0088 * TALL * fold, [0.04, 0.16, 0.07], 0.9); this.limb(neck, mouth, 0.0048 * TALL * fold, 0.0036 * TALL * fold, [0.95, 0.70, 0.18], 0.7);
+        dir.lerp(aim.normalize(), 0.6 * out).normalize();
+        const size = 0.070 * tall * ease(G.cup + 0.9, G.cup + 1.2, beat);
+        const heel = lh.clone().addScaledVector(dir, -0.24 * size);
+        const mouth = heel.clone().addScaledVector(dir, size);
+        const b = this.bottles[k];
+        b.visible = true; b.position.copy(heel); b.scale.setScalar(size); b.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
         const t = beat - pop;
         if (t > 0) {
           // it goes in bursts, on the beat, for as long as anybody is watching
