@@ -161,7 +161,7 @@ function goHome() {
   showCode('home');
   sleeve.putAway();
   markCurrent(-1);
-  document.title = 'Night Drive Jukebox';
+  document.title = 'Jukebox';
 }
 
 function putOn(index, play) {
@@ -173,7 +173,7 @@ function putOn(index, play) {
     showCode(song.scene);
     scene?.putOn(song, index);
     sleeve.show(song);
-    document.title = `${song.title} · Night Drive Jukebox`;
+    document.title = `${song.title} · Jukebox`;
   } else goHome();
   el.from.href = song.link;
   el.from.textContent = song.from;
