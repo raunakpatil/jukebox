@@ -37,8 +37,8 @@ export const lamps = slope(22, 0, 56, 1);                                   // d
 export const out = slope(166, 0, 182, 1);                                   // and one by one, from the bow
 export const way = slope(14, 0.012, 34, 0.034, 66, 0.044, 160, 0.044, 178, 0, 196, 0.004, 215, 0.018, 250, 0.018, 270, 0.003); // how fast the sea goes by
 export const dusk = slope(0, 0.55, 22, 1, 48, 0.85, 70, 0);                 // the last of the sun
+// There was no moon that night. The sea was flat, and there were more stars than anybody had ever seen.
 export const stars = slope(0, 0.10, 40, 0.2, 63, 0.35, 70, 1);              // first chorus: all of them
-export const moon = slope(50, 0, 80, 1);
 export const aurora = slope(104, 0, 128, 0.55, 145, 0.7, 150, 1, 164, 1, 175, 0); // the second time round
 export const cold = slope(158, 0, 176, 1, 188, 1, 204, 0);                  // ice
 export const swell = slope(0, 0.25, 30, 0.7, 66, 1, 160, 1, 178, 0.10, 187, 0.10, 192, 0.85, 245, 0.8, 268, 0.22);

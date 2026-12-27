@@ -1362,7 +1362,7 @@ export class Scene {
     this.panther.step({ dt, s: prowling ? seconds : 0, bye: prowling ? after : 0, time: prowling ? time : 0, song, away: prowling ? away : 0, show: wild, turn: vinylTurn, kick, needle: groove });
     this.circuit.step({ on: racing, s: seconds, bye: after, time, away: racing ? away : 0, show: race, turn: vinylTurn, kick, needle: groove, now });
     this.lila.step({ dt, on: told, s: seconds, bye: after, time, away: told ? away : 0, show: dream, turn: vinylTurn, kick, needle: groove });
-    this.crossing.step({ dt, on: sailing, s: seconds, bye: after, time, away: sailing ? away : 0, show: deep, needle: groove });
+    this.crossing.step({ dt, on: sailing, s: seconds, bye: after, time, away: sailing ? away : 0, show: deep, turn: vinylTurn, needle: groove });
     // the shelf hops along in eighths
     if (heat > 0) {
       const n = Math.floor(((time - song.kick) * song.bpm) / 30);
